@@ -4,7 +4,8 @@
   "private": true,
   "scripts": {
     "dev": "node server.js",
-    "build": "next build",
+    "postinstall": "prisma generate",
+    "build": "prisma generate && next build",
     "start": "cross-env NODE_ENV=production node server.js",
     "lint": "next lint",
     "prisma:generate": "prisma generate",
@@ -35,6 +36,7 @@
     "class-variance-authority": "^0.7.0",
     "clsx": "^2.1.0",
     "cors": "^2.8.5",
+    "cross-env": "^10.1.0",
     "date-fns": "^3.2.0",
     "express": "^4.18.2",
     "framer-motion": "^10.18.0",
@@ -50,6 +52,7 @@
     "pdf-parse": "^2.4.5",
     "pino": "^8.17.2",
     "pino-pretty": "^10.3.1",
+    "prisma": "^5.22.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-hook-form": "^7.49.3",
@@ -73,11 +76,9 @@
     "@types/react-dom": "^18",
     "@types/zxcvbn": "^4.4.5",
     "autoprefixer": "^10.4.17",
-    "cross-env": "^10.1.0",
     "eslint": "^8",
     "eslint-config-next": "^15.0.3",
     "postcss": "^8.4.33",
-    "prisma": "^5.7.0",
     "tailwindcss": "^3.4.1",
     "typescript": "^5"
   }
