@@ -3,61 +3,54 @@ import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
 import { getSessionFromRequest } from '@/lib/auth'
 import { apiResponse, apiError } from '@/lib/utils'
-import { getModule } from '@/lib/cyber/course'
-import { isModuleUnlocked, awardPoints } from '@/lib/cyber/progress'
-import { POINTS } from '@/lib/cyber/types'
+import { POINTS, getModule } from '@/lib/cyber/course'
+import { awardPoints, checkModuleAccess } from '@/lib/cyber/progress'
 
-const bodySchema = z.object({
-  step: z.enum(['lesson', 'flashcards', 'activity']),
+const schema = z.object({
+  step: z.enum(['lesson', 'flashcards', 'activity'], {
+    errorMap: () => ({ message: 'step must be lesson, flashcards or activity' }),
+  }),
   score: z.number().int().min(0).max(100).optional(),
 })
 
-// POST /api/cyber/modules/:slug/progress — record that a step of the module is done
+/** Mark a lesson, flashcards or activity step done. Points are awarded the first time only. */
 export async function POST(req: NextRequest, { params }: { params: Promise<{ slug: string }> }) {
+  const session = await getSessionFromRequest(req)
+  if (!session) return apiError('Unauthorized', 401)
+  const { slug } = await params
+
   try {
-    const { slug } = await params
-    const payload = await getSessionFromRequest(req)
-    if (!payload) return apiError('Unauthorized', 401)
+    const blocked = await checkModuleAccess(session.sub, slug)
+    if (blocked) return apiError(blocked.error, blocked.status)
 
-    const mod = getModule(slug)
-    if (!mod) return apiError('Module not found', 404)
-
-    const parsed = bodySchema.safeParse(await req.json().catch(() => null))
-    if (!parsed.success) return apiError('Invalid request: step must be lesson, flashcards or activity', 400)
+    const parsed = schema.safeParse(await req.json().catch(() => null))
+    if (!parsed.success) return apiError(`Invalid request: ${parsed.error.errors[0].message}`, 400)
     const { step, score } = parsed.data
 
-    if (!(await isModuleUnlocked(payload.sub, slug))) {
-      return apiError('This module is locked. Pass the previous module first.', 403)
-    }
-
-    const userId = payload.sub
-    const now = new Date()
-    const existing = await prisma.cyberModuleProgress.findUnique({
-      where: { userId_moduleSlug: { userId, moduleSlug: slug } },
-    })
+    const where = { userId_moduleSlug: { userId: session.sub, moduleSlug: slug } }
+    const existing = await prisma.cyberModuleProgress.findUnique({ where })
+    const field = (
+      { lesson: 'lessonCompletedAt', flashcards: 'flashcardsCompletedAt', activity: 'activityCompletedAt' } as const
+    )[step]
 
     const data: Record<string, unknown> = {}
-    if (step === 'lesson' && !existing?.lessonCompletedAt) data.lessonCompletedAt = now
-    if (step === 'flashcards' && !existing?.flashcardsCompletedAt) data.flashcardsCompletedAt = now
-    if (step === 'activity') {
-      if (!existing?.activityCompletedAt) data.activityCompletedAt = now
-      if (score !== undefined && score > (existing?.activityBestScore ?? -1)) data.activityBestScore = score
+    if (!existing?.[field]) data[field] = new Date()
+    if (step === 'activity' && score !== undefined && score > (existing?.activityBestScore ?? -1)) {
+      data.activityBestScore = score
     }
 
     await prisma.cyberModuleProgress.upsert({
-      where: { userId_moduleSlug: { userId, moduleSlug: slug } },
-      create: { userId, moduleSlug: slug, ...data },
+      where,
+      create: { userId: session.sub, moduleSlug: slug, ...data },
       update: data,
     })
 
-    const pointsAwarded = await awardPoints(
-      userId, step, slug, POINTS[step],
-      `${step === 'lesson' ? 'Read lesson' : step === 'flashcards' ? 'Finished flashcards' : 'Completed activity'}: ${mod.title}`,
-    )
+    const label = { lesson: 'Read lesson', flashcards: 'Finished flashcards', activity: 'Completed activity' }[step]
+    const pointsAwarded = await awardPoints(session.sub, step, slug, POINTS[step], `${label}: ${getModule(slug)!.title}`)
 
     return apiResponse({ step, pointsAwarded })
   } catch (error) {
     console.error('[cyber/progress POST]', error)
-    return apiError('Failed to save progress', 500)
+    return apiError('Could not save progress', 500)
   }
 }

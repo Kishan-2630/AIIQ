@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server'
 import { prisma } from '@/lib/prisma'
-import { getSessionFromRequest, getPlanLimits } from '@/lib/auth'
+import { getSessionFromRequest, getUserPlan } from '@/lib/auth'
 import { createSubjectSchema } from '@/lib/validations'
 import { apiResponse, apiError } from '@/lib/utils'
 
@@ -14,11 +14,15 @@ export async function GET(req: NextRequest) {
     const search = searchParams.get('search') || undefined
     const sort = searchParams.get('sort') || 'upvoteCount'
     const mine = searchParams.get('mine') === 'true'
+    // Subjects other people shared with me (as teacher or student).
+    const shared = searchParams.get('shared') === 'true'
 
     const payload = await getSessionFromRequest(req)
 
     const where = {
-      ...(mine && payload ? { creatorId: payload.sub } : { isPublic: true }),
+      ...(shared && payload
+        ? { collaborators: { some: { userId: payload.sub, status: 'ACCEPTED' as const } } }
+        : mine && payload ? { creatorId: payload.sub } : { isPublic: true }),
       ...(category && { category: category as any }),
       ...(difficulty && { difficulty: difficulty as any }),
       ...(search && {
@@ -68,16 +72,12 @@ export async function POST(req: NextRequest) {
     const parsed = createSubjectSchema.safeParse(body)
     if (!parsed.success) return apiError(parsed.error.errors[0].message, 400)
 
-    const subscription = await prisma.userSubscription.findUnique({
-      where: { userId: payload.sub },
-    })
-
-    const limits = getPlanLimits(subscription?.plan || 'FREE')
+    const { plan: planName, limits } = await getUserPlan(payload.sub)
     const existingCount = await prisma.subject.count({ where: { creatorId: payload.sub } })
 
     if (existingCount >= limits.maxSubjects) {
       return apiError(
-        `Your ${subscription?.plan || 'FREE'} plan allows ${limits.maxSubjects} subject(s). Upgrade to create more.`,
+        `Your ${planName} plan allows ${limits.maxSubjects} subject(s). Upgrade to create more.`,
         403
       )
     }

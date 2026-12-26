@@ -12,6 +12,7 @@ const ICON: Record<string, typeof Bell> = {
 }
 function hrefFor(n: { type: string; data?: unknown }): string | null {
   const d = (n.data || {}) as Record<string, string>
+  if (d.href && d.href.startsWith('/')) return d.href
   if (n.type === 'COMPETITION' && d.roomId) return `/compete/room/${d.roomId}`
   return null
 }
@@ -26,7 +27,7 @@ export default function NotificationsPage() {
 
   return (
     <div className="px-5 py-7 lg:px-9 lg:py-9 max-w-2xl mx-auto">
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
         <div className="flex items-center gap-3">
           <div className="h-11 w-11 rounded-xl bg-gradient-to-br from-allq-purple to-allq-cyan flex items-center justify-center"><Bell className="h-6 w-6 text-white" /></div>
           <div>

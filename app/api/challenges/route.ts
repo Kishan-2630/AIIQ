@@ -1,13 +1,19 @@
 import { NextRequest } from 'next/server'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
-import { getSessionFromRequest } from '@/lib/auth'
+import { getSessionFromRequest, getUserPlan } from '@/lib/auth'
 import { apiResponse, apiError } from '@/lib/utils'
+import { findUserByEmail, subjectReadableBy } from '@/lib/social'
+import { BUILTIN_SUBJECTS, isBuiltinSubject } from '@/lib/builtin-subjects'
 
-const createSchema = z.object({
-  receiverId: z.string().min(1),
-  subjectId: z.string().optional(),
-})
+const createSchema = z
+  .object({
+    receiverId: z.string().min(1).optional(),
+    // Challenge anyone with an AIIQ account by their email, friends or not.
+    email: z.string().trim().email('Enter a valid email address').optional(),
+    subjectId: z.string().max(64).optional(),
+  })
+  .refine((d) => d.receiverId || d.email, { message: 'Choose who to challenge' })
 
 export async function GET(req: NextRequest) {
   try {
@@ -42,6 +48,7 @@ export async function GET(req: NextRequest) {
     const mapped = challenges.map((c) => ({
       id: c.id,
       status: c.status,
+      roomId: c.roomId,
       expiresAt: c.expiresAt.toISOString(),
       createdAt: c.createdAt.toISOString(),
       subject: c.subjectId ? subjectMap[c.subjectId] ?? null : null,
@@ -61,18 +68,36 @@ export async function POST(req: NextRequest) {
     const session = await getSessionFromRequest(req)
     if (!session) return apiError('Unauthorized', 401)
 
+    const { limits } = await getUserPlan(session.sub)
+    if (!limits.canCompete) {
+      return apiError('Upgrade to Starter or Pro to send challenges', 403)
+    }
+
     const body = await req.json()
     const parsed = createSchema.safeParse(body)
     if (!parsed.success) return apiError(parsed.error.errors[0]?.message || 'Invalid input')
 
-    const { receiverId, subjectId } = parsed.data
-
+    const { subjectId } = parsed.data
+    const receiver = parsed.data.email
+      ? await findUserByEmail(parsed.data.email)
+      : await prisma.user.findUnique({ where: { id: parsed.data.receiverId! }, select: { id: true, name: true } })
+    if (!receiver) {
+      return apiError(
+        parsed.data.email
+          ? 'No AIIQ account uses that email. Host a private room and send them the invite link instead.'
+          : 'User not found',
+        404
+      )
+    }
+    const receiverId = receiver.id
     if (receiverId === session.sub) {
       return apiError('You cannot challenge yourself')
     }
 
-    const receiver = await prisma.user.findUnique({ where: { id: receiverId } })
-    if (!receiver) return apiError('User not found', 404)
+    if (subjectId && !isBuiltinSubject(subjectId)) {
+      const ok = await prisma.subject.findFirst({ where: { id: subjectId, OR: subjectReadableBy(session.sub) }, select: { id: true } })
+      if (!ok) return apiError('Subject not found', 404)
+    }
 
     const existing = await prisma.challenge.findFirst({
       where: {
@@ -102,7 +127,8 @@ export async function POST(req: NextRequest) {
     })
 
     const subjectTitle = subjectId
-      ? (await prisma.subject.findUnique({ where: { id: subjectId }, select: { title: true } }))?.title
+      ? BUILTIN_SUBJECTS.find((b) => b.id === subjectId)?.title ??
+        (await prisma.subject.findUnique({ where: { id: subjectId }, select: { title: true } }))?.title
       : null
 
     await prisma.notification.create({
@@ -111,7 +137,7 @@ export async function POST(req: NextRequest) {
         type: 'CHALLENGE',
         title: 'New Challenge!',
         body: `${challenge.sender.name || 'Someone'} has challenged you to a quiz duel${subjectTitle ? ` on ${subjectTitle}` : ''}.`,
-        data: { challengeId: challenge.id },
+        data: { challengeId: challenge.id, href: '/challenges' },
       },
     })
 

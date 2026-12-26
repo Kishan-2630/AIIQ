@@ -3,84 +3,74 @@ import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
 import { getSessionFromRequest } from '@/lib/auth'
 import { apiResponse, apiError } from '@/lib/utils'
-import { getModule, MODULES } from '@/lib/cyber/course'
+import { MODULES, POINTS, QUIZ_PASS_MARK, getModule } from '@/lib/cyber/course'
 import { QUIZZES } from '@/lib/cyber/quizzes'
-import { isModuleUnlocked, awardPoints, awardBadge } from '@/lib/cyber/progress'
-import { PASS_MARK, POINTS, type PublicQuizQuestion } from '@/lib/cyber/types'
+import { awardBadge, awardPoints, checkModuleAccess } from '@/lib/cyber/progress'
 
-// GET /api/cyber/modules/:slug/quiz — questions WITHOUT answers
-export async function GET(req: NextRequest, { params }: { params: Promise<{ slug: string }> }) {
-  try {
-    const { slug } = await params
-    const payload = await getSessionFromRequest(req)
-    if (!payload) return apiError('Unauthorized', 401)
+type Params = { params: Promise<{ slug: string }> }
 
-    const questions = QUIZZES[slug]
-    if (!getModule(slug) || !questions) return apiError('Quiz not found', 404)
-    if (!(await isModuleUnlocked(payload.sub, slug))) {
-      return apiError('This module is locked. Pass the previous module first.', 403)
-    }
+/** Questions without answers. */
+export async function GET(req: NextRequest, { params }: Params) {
+  const session = await getSessionFromRequest(req)
+  if (!session) return apiError('Unauthorized', 401)
+  const { slug } = await params
 
-    const publicQuestions: PublicQuizQuestion[] = questions.map(({ id, type, prompt, scenario, options }) => ({
-      id, type, prompt, scenario, options,
-    }))
-    return apiResponse({ questions: publicQuestions, passMark: PASS_MARK })
-  } catch (error) {
-    console.error('[cyber/quiz GET]', error)
-    return apiError('Failed to load quiz', 500)
-  }
+  const blocked = await checkModuleAccess(session.sub, slug)
+  if (blocked) return apiError(blocked.error, blocked.status)
+
+  const questions = (QUIZZES[slug] ?? []).map(({ correctIndex: _c, explanation: _e, ...q }) => q)
+  return apiResponse({ questions, passMark: QUIZ_PASS_MARK })
 }
 
 const submitSchema = z.object({
   answers: z.record(z.string(), z.number().int().min(0).max(10)),
 })
 
-// POST /api/cyber/modules/:slug/quiz — mark answers on the server, save the attempt
-export async function POST(req: NextRequest, { params }: { params: Promise<{ slug: string }> }) {
-  try {
-    const { slug } = await params
-    const payload = await getSessionFromRequest(req)
-    if (!payload) return apiError('Unauthorized', 401)
-    const userId = payload.sub
+/** Mark a quiz attempt. Passing awards points and the module badge (first pass only). */
+export async function POST(req: NextRequest, { params }: Params) {
+  const session = await getSessionFromRequest(req)
+  if (!session) return apiError('Unauthorized', 401)
+  const { slug } = await params
 
-    const mod = getModule(slug)
-    const questions = QUIZZES[slug]
-    if (!mod || !questions) return apiError('Quiz not found', 404)
-    if (!(await isModuleUnlocked(userId, slug))) {
-      return apiError('This module is locked. Pass the previous module first.', 403)
-    }
+  try {
+    const blocked = await checkModuleAccess(session.sub, slug)
+    if (blocked) return apiError(blocked.error, blocked.status)
 
     const parsed = submitSchema.safeParse(await req.json().catch(() => null))
-    if (!parsed.success) return apiError('Invalid answers', 400)
+    if (!parsed.success) return apiError('Invalid request: answers are required', 400)
     const { answers } = parsed.data
 
-    const missing = questions.filter((q) => answers[q.id] === undefined)
-    if (missing.length > 0) return apiError(`Please answer all questions (${missing.length} unanswered)`, 400)
+    const questions = QUIZZES[slug] ?? []
+    if (questions.some((q) => answers[q.id] === undefined)) {
+      return apiError('Please answer every question before submitting', 400)
+    }
 
-    const results = questions.map((q) => {
-      const selectedIndex = answers[q.id] ?? null
-      const correct = selectedIndex === q.correctIndex
-      return { id: q.id, selectedIndex, correctIndex: q.correctIndex, correct, explanation: q.explanation }
-    })
-    const correctCount = results.filter((r) => r.correct).length
-    const score = Math.round((correctCount / questions.length) * 100)
-    const passed = score >= PASS_MARK
+    const results = questions.map((q) => ({
+      id: q.id,
+      selectedIndex: answers[q.id],
+      correctIndex: q.correctIndex,
+      correct: answers[q.id] === q.correctIndex,
+      explanation: q.explanation,
+    }))
+    const correct = results.filter((r) => r.correct).length
+    const total = questions.length
+    const score = Math.round((correct / total) * 100)
+    const passed = score >= QUIZ_PASS_MARK
 
-    const existing = await prisma.cyberModuleProgress.findUnique({
-      where: { userId_moduleSlug: { userId, moduleSlug: slug } },
-    })
+    const where = { userId_moduleSlug: { userId: session.sub, moduleSlug: slug } }
+    const existing = await prisma.cyberModuleProgress.findUnique({ where })
     const now = new Date()
 
     await prisma.$transaction([
       prisma.cyberQuizAttempt.create({
         data: {
-          userId, moduleSlug: slug, score, correctCount, totalQuestions: questions.length, passed,
+          userId: session.sub, moduleSlug: slug, score, correctCount: correct, totalQuestions: total, passed,
           answers: results.map((r) => ({ questionId: r.id, selectedIndex: r.selectedIndex, correct: r.correct })),
         },
       }),
       prisma.cyberModuleProgress.upsert({
-        where: { userId_moduleSlug: { userId, moduleSlug: slug } },
-        create: { userId, moduleSlug: slug, quizAttempts: 1, bestQuizScore: score, passedAt: passed ? now : null },
+        where,
+        create: { userId: session.sub, moduleSlug: slug, quizAttempts: 1, bestQuizScore: score, passedAt: passed ? now : null },
         update: {
           quizAttempts: { increment: 1 },
           ...(score > (existing?.bestQuizScore ?? -1) ? { bestQuizScore: score } : {}),
@@ -89,23 +79,29 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ slu
       }),
     ])
 
+    const mod = getModule(slug)!
     let pointsAwarded = 0
     let badge: { name: string; description: string } | null = null
     if (passed) {
-      pointsAwarded = await awardPoints(userId, 'quiz_pass', slug, POINTS.quizPass, `Passed quiz: ${mod.title}`)
-      if (await awardBadge(userId, slug)) badge = mod.badge
+      pointsAwarded = await awardPoints(session.sub, 'quiz_pass', slug, POINTS.quizPass, `Passed quiz: ${mod.title}`)
+      if (await awardBadge(session.sub, slug)) badge = mod.badge
     }
 
     const idx = MODULES.findIndex((m) => m.slug === slug)
-    const next = MODULES[idx + 1]
+    const next = passed ? MODULES[idx + 1] : undefined
 
     return apiResponse({
-      score, correct: correctCount, total: questions.length, passed, pointsAwarded, badge,
-      nextModule: passed && next ? { slug: next.slug, title: next.title } : null,
+      score,
+      correct,
+      total,
+      passed,
+      pointsAwarded,
+      badge,
+      nextModule: next ? { slug: next.slug, title: next.title } : null,
       results,
     })
   } catch (error) {
     console.error('[cyber/quiz POST]', error)
-    return apiError('Failed to submit quiz', 500)
+    return apiError('Could not submit the quiz', 500)
   }
 }

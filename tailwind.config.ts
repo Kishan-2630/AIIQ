@@ -1,4 +1,5 @@
 import type { Config } from 'tailwindcss'
+import colors from 'tailwindcss/colors'
 
 /* ═══════════════════════════════════════════════════════════════════════════
    AIIQ — single-accent design tokens.
@@ -9,40 +10,19 @@ import type { Config } from 'tailwindcss'
    in the codebase resolves to champagne instead of an off-brand hue.
    ═══════════════════════════════════════════════════════════════════════════ */
 
-/* Colours that accessibility modes swap (dark theme, high contrast,
-   colour-blind) read from CSS variables in globals.css. `<alpha-value>` keeps
-   modifiers such as `bg-success/10` and `border-danger/30` working. */
+/* Every colour is an RGB triplet in a CSS variable (see app/globals.css), so the
+   accessibility themes (dark, high contrast, colour-blind) can retint the whole
+   site by swapping variables, and Tailwind opacity modifiers like bg-ink/50 still work. */
 const v = (name: string) => `rgb(var(--${name}-rgb) / <alpha-value>)`
+const ramp = (name: string) =>
+  Object.fromEntries([50, 100, 200, 300, 400, 500, 600, 700, 800, 900].map((k) => [k, v(`${name}-${k}`)]))
 
-/* Tints (50–200) are backgrounds and inks (600–900) are text, so both flip in
-   the dark theme. Mid shades (300–500) read well on light and dark alike. */
-const champagne = {
-  50: v('gold-50'),
-  100: v('gold-100'),
-  200: v('gold-200'),
-  300: '#d8b98a',
-  400: '#c79e63',
-  500: '#b5835a',
-  600: v('gold-600'),
-  700: v('gold-700'),
-  800: v('gold-800'),
-  900: v('gold-900'),
-}
+/* Champagne / rose-gold accent ramp (light values live in :root). */
+const champagne = ramp('gold')
 
 /* Warm neutral ramp. Overrides Tailwind's cool slate/gray so greys sit on the
    same warm axis as the canvas instead of drifting blue. */
-const warm = {
-  50: v('warm-50'),
-  100: v('warm-100'),
-  200: v('warm-200'),
-  300: v('warm-300'),
-  400: v('warm-400'),
-  500: v('warm-500'),
-  600: v('warm-600'),
-  700: v('warm-700'),
-  800: v('warm-800'),
-  900: v('warm-900'),
-}
+const warm = ramp('warm')
 
 const config: Config = {
   content: [
@@ -55,12 +35,9 @@ const config: Config = {
       colors: {
         /* ── Canonical brand tokens ────────────────────────────────────── */
         canvas: v('canvas'),
-        sheet: v('white'),
-        /* `white` and `black` follow the theme: white surfaces turn charcoal in
-           dark mode and `bg-black/[0.04]` hover washes turn into light washes.
-           `text-white` is pinned back to real white in globals.css. */
         white: v('white'),
         black: v('black'),
+        sheet: v('white'),
         ink: {
           DEFAULT: v('ink'),
           secondary: v('ink-secondary'),
@@ -69,10 +46,9 @@ const config: Config = {
         },
         gold: {
           ...champagne,
-          /* Deepened so white text on solid gold passes WCAG AA (4.5:1). */
-          DEFAULT: '#966840',
-          light: '#cda06f',
-          deep: '#85592f',
+          DEFAULT: champagne[600],
+          light: v('gold-light'),
+          deep: v('gold-deep'),
         },
         line: {
           DEFAULT: 'var(--line)',
@@ -93,7 +69,7 @@ const config: Config = {
         allq: {
           purple: champagne[600],
           'purple-dim': champagne[700],
-          cyan: '#cda06f',
+          cyan: v('gold-light'),
           'cyan-dim': champagne[600],
           pink: champagne[500],
           green: v('success'),
@@ -102,11 +78,12 @@ const config: Config = {
         },
 
         /* Tailwind's own greens and reds follow the semantic colours, so
-           colour-blind mode also covers older `emerald-600` / `rose-600` use. */
-        emerald: { 50: v('success-tint'), 100: v('success-tint'), 200: 'rgb(var(--success-rgb) / 0.35)', 500: v('success'), 600: v('success'), 700: v('success') },
-        green: { 50: v('success-tint'), 100: v('success-tint'), 200: 'rgb(var(--success-rgb) / 0.35)', 500: v('success'), 600: v('success'), 700: v('success') },
-        rose: { 50: v('danger-tint'), 100: v('danger-tint'), 200: 'rgb(var(--danger-rgb) / 0.35)', 500: v('danger'), 600: v('danger'), 700: v('danger') },
-        red: { 50: v('danger-tint'), 100: v('danger-tint'), 200: 'rgb(var(--danger-rgb) / 0.35)', 500: v('danger'), 600: v('danger'), 700: v('danger') },
+           colour-blind mode also covers `emerald-600` / `rose-600` use.
+           Shades not listed keep Tailwind's values. */
+        emerald: { ...colors.emerald, 50: v('success-tint'), 100: v('success-tint'), 200: 'rgb(var(--success-rgb) / 0.35)', 600: v('success'), 700: v('success') },
+        green: { ...colors.green, 50: v('success-tint'), 100: v('success-tint'), 200: 'rgb(var(--success-rgb) / 0.35)', 600: v('success'), 700: v('success') },
+        rose: { ...colors.rose, 50: v('danger-tint'), 100: v('danger-tint'), 200: 'rgb(var(--danger-rgb) / 0.35)', 600: v('danger'), 700: v('danger') },
+        red: { ...colors.red, 50: v('danger-tint'), 100: v('danger-tint'), 200: 'rgb(var(--danger-rgb) / 0.35)', 600: v('danger'), 700: v('danger') },
 
         /* Collapse off-brand hues onto the champagne ramp site-wide. */
         purple: champagne,
@@ -185,6 +162,10 @@ const config: Config = {
         timer: {
           '0%': { width: '100%' },
           '100%': { width: '0%' },
+        },
+        marquee: {
+          '0%': { transform: 'translateX(0)' },
+          '100%': { transform: 'translateX(-50%)' },
         },
         shimmer: {
           '0%': { backgroundPosition: '-200% 0' },

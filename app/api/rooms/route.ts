@@ -1,8 +1,12 @@
 import { NextRequest } from 'next/server'
 import { prisma } from '@/lib/prisma'
-import { getSessionFromRequest, getPlanLimits } from '@/lib/auth'
+import { getSessionFromRequest, getUserPlan } from '@/lib/auth'
 import { createRoomSchema } from '@/lib/validations'
 import { apiResponse, apiError } from '@/lib/utils'
+import { newInviteCode } from '@/lib/battle'
+import { subjectReadableBy } from '@/lib/social'
+import { isBuiltinSubject } from '@/lib/builtin-subjects'
+import { ensureBuiltinSubject } from '@/lib/builtin-subjects.server'
 
 export async function GET(req: NextRequest) {
   try {
@@ -13,6 +17,7 @@ export async function GET(req: NextRequest) {
     const rooms = await prisma.quizRoom.findMany({
       where: {
         status: status as any,
+        isPrivate: false,
         ...(subjectId && { subjectId }),
       },
       include: {
@@ -29,7 +34,7 @@ export async function GET(req: NextRequest) {
       take: 20,
     })
 
-    return apiResponse(rooms)
+    return apiResponse(rooms.map(({ questions, inviteCode, ...r }) => r))
   } catch (error) {
     console.error('[rooms GET]', error)
     return apiError('Failed to fetch rooms', 500)
@@ -41,10 +46,7 @@ export async function POST(req: NextRequest) {
     const payload = await getSessionFromRequest(req)
     if (!payload) return apiError('Unauthorized', 401)
 
-    const subscription = await prisma.userSubscription.findUnique({
-      where: { userId: payload.sub },
-    })
-    const limits = getPlanLimits(subscription?.plan || 'FREE')
+    const { limits } = await getUserPlan(payload.sub)
 
     if (!limits.canCompete) {
       return apiError('Upgrade to Starter or Pro to create quiz rooms', 403)
@@ -54,10 +56,12 @@ export async function POST(req: NextRequest) {
     const parsed = createRoomSchema.safeParse(body)
     if (!parsed.success) return apiError(parsed.error.errors[0].message, 400)
 
-    const subject = await prisma.subject.findFirst({
-      where: { id: parsed.data.subjectId },
-      select: { id: true, title: true },
-    })
+    const subject = isBuiltinSubject(parsed.data.subjectId)
+      ? await ensureBuiltinSubject(parsed.data.subjectId)
+      : await prisma.subject.findFirst({
+          where: { id: parsed.data.subjectId, OR: subjectReadableBy(payload.sub) },
+          select: { id: true, title: true },
+        })
     if (!subject) return apiError('Subject not found', 404)
 
     const room = await prisma.quizRoom.create({
@@ -68,6 +72,9 @@ export async function POST(req: NextRequest) {
         entryFee: 0,
         prizePool: 0,
         title: parsed.data.title || `${subject.title} Battle`,
+        inviteCode: newInviteCode(),
+        // The host plays too, on team A in team battles.
+        players: { create: { userId: payload.sub, team: parsed.data.teamMode ? 'A' : null } },
       },
       include: {
         subject: { select: { title: true, category: true, difficulty: true } },

@@ -17,21 +17,22 @@ const mobileNav = [
 
 export function MobileNav() {
   const pathname = usePathname()
-  const { isPro } = useAuth()
+  const { isStarter } = useAuth()
 
   return (
     <nav aria-label="Main" className="app-mobile-nav lg:hidden fixed bottom-0 left-0 right-0 z-50 border-t border-line-warm bg-white/95 backdrop-blur-xl">
       <div className="flex items-center justify-around h-16 px-2">
         {mobileNav.map((item) => {
           const isActive = pathname?.startsWith(item.href)
-          const isLocked = item.href === '/analytics' && !isPro
+          // isStarter is also true on Pro.
+          const isLocked = item.href === '/analytics' && !isStarter
 
           return (
             <Link
               key={item.href}
               href={isLocked ? '/pricing' : item.href}
               className={cn(
-                'relative flex flex-col items-center gap-1 px-1.5 sm:px-3 py-2 rounded-xl transition-colors min-w-0',
+                'relative flex flex-1 flex-col items-center gap-1 px-0.5 sm:px-3 py-2 rounded-xl transition-colors min-w-0',
                 isActive ? 'text-gold-700' : 'text-ink-faint hover:text-ink'
               )}
             >
@@ -39,7 +40,7 @@ export function MobileNav() {
                 <span className="absolute top-0 h-0.5 w-6 rounded-full bg-gold-deep" />
               )}
               <item.icon className="h-5 w-5 flex-shrink-0" />
-              <span className="text-[0.625rem] font-medium truncate">{item.label}</span>
+              <span className="max-w-full text-[0.625rem] font-medium truncate">{item.label}</span>
             </Link>
           )
         })}

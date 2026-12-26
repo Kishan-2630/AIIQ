@@ -92,7 +92,7 @@ export default function AboutPage() {
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-6">
             {STATS.map((s) => (
               <div key={s.label} className="text-center">
-                <div className="text-3xl sm:text-4xl font-black" style={goldText}>{s.value}</div>
+                <div className="text-2xl sm:text-4xl font-black whitespace-nowrap" style={goldText}>{s.value}</div>
                 <div className="text-[0.75rem] text-ink-muted mt-1">{s.label}</div>
               </div>
             ))}
@@ -145,8 +145,8 @@ export default function AboutPage() {
           <div className="grid sm:grid-cols-2 gap-5 max-w-4xl mx-auto">
             {VALUES.map((v) => (
               <div key={v.title} className="rounded-2xl border border-black/[0.07] bg-white/70 p-6">
-                <div className="h-11 w-11 rounded-xl flex items-center justify-center mb-4" style={{ background: 'linear-gradient(135deg,rgb(var(--gold-100-rgb)),rgb(var(--gold-200-rgb)))' }}>
-                  <v.icon className="h-5 w-5" style={{ color: 'var(--gold-ink)' }} />
+                <div className="h-11 w-11 rounded-xl flex items-center justify-center mb-4" style={{ background: 'linear-gradient(135deg,#f3eadb,#e7d3b4)' }}>
+                  <v.icon className="h-5 w-5" style={{ color: 'rgb(var(--gold-deep-rgb))' }} />
                 </div>
                 <h3 className="font-bold mb-2">{v.title}</h3>
                 <p className="text-[0.8125rem] text-ink-secondary leading-relaxed">{v.desc}</p>
@@ -164,7 +164,7 @@ export default function AboutPage() {
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 max-w-5xl mx-auto">
             {TECH.map((t) => (
               <div key={t.name} className="rounded-xl border border-black/[0.07] bg-white/70 p-5">
-                <t.icon className="h-5 w-5 mb-3" style={{ color: 'var(--gold-ink)' }} />
+                <t.icon className="h-5 w-5 mb-3" style={{ color: 'rgb(var(--gold-500-rgb))' }} />
                 <h4 className="font-bold text-sm">{t.name}</h4>
                 <p className="text-[0.75rem] text-ink-muted mt-1 leading-relaxed">{t.desc}</p>
               </div>
@@ -185,7 +185,7 @@ export default function AboutPage() {
                   {m.initials}
                 </div>
                 <h4 className="font-bold mb-0.5">{m.name}</h4>
-                <p className="text-[0.6875rem] font-semibold tracking-wide mb-3" style={{ color: 'var(--gold-ink)' }}>{m.role}</p>
+                <p className="text-[0.6875rem] font-semibold tracking-wide mb-3" style={{ color: 'rgb(var(--gold-deep-rgb))' }}>{m.role}</p>
                 <p className="text-[0.75rem] text-ink-muted leading-relaxed">{m.bio}</p>
               </div>
             ))}
@@ -195,7 +195,7 @@ export default function AboutPage() {
         {/* ── CTA ── */}
         <section className="px-7 sm:px-12 py-16 border-t border-black/[0.07]">
           <div
-            className="relative rounded-[24px] p-10 sm:p-14 text-center overflow-hidden"
+            className="force-light-palette relative rounded-[24px] p-10 sm:p-14 text-center overflow-hidden"
             style={{ background: 'linear-gradient(135deg,#1a1a1a 0%,#2a2218 100%)' }}
           >
             <div className="absolute inset-0 pointer-events-none" style={{ background: 'radial-gradient(120% 80% at 70% 10%, rgba(205,160,111,0.18), transparent 60%)' }} />
@@ -204,14 +204,14 @@ export default function AboutPage() {
                 <Swords className="h-7 w-7 text-white" />
               </div>
               <h2 className="text-2xl sm:text-3xl font-black text-white mb-3">Ready to join the battle?</h2>
-              <p className="text-[0.875rem] text-[#fff]/70 mb-8 max-w-md mx-auto">
+              <p className="text-[0.875rem] text-white/70 mb-8 max-w-md mx-auto">
                 Create your free account and generate your first quiz in under two minutes.
               </p>
               <div className="flex flex-col sm:flex-row gap-3 justify-center">
-                <Link href="/signup" className="inline-flex items-center justify-center gap-2 px-7 py-3 rounded-full text-[0.75rem] font-semibold tracking-[0.18em] text-[#1a1a1a] bg-[#fff] hover:bg-[#f3eadb] transition-colors">
+                <Link href="/signup" className="inline-flex items-center justify-center gap-2 px-7 py-3 rounded-full text-[0.75rem] font-semibold tracking-[0.18em] text-ink bg-white hover:bg-gold-100 transition-colors">
                   GET STARTED <ChevronRight className="h-4 w-4" />
                 </Link>
-                <Link href="/pricing" className="inline-flex items-center justify-center px-7 py-3 rounded-full text-[0.75rem] font-semibold tracking-[0.18em] text-white border border-[#fff]/30 hover:bg-[#fff]/10 transition-colors">
+                <Link href="/pricing" className="inline-flex items-center justify-center px-7 py-3 rounded-full text-[0.75rem] font-semibold tracking-[0.18em] text-white border border-white/30 hover:bg-white/10 transition-colors">
                   VIEW PRICING
                 </Link>
               </div>

@@ -2,9 +2,11 @@
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { useState } from 'react'
+import { MotionConfig } from 'framer-motion'
+import { useA11y } from '@/lib/a11y-store'
 import { Toaster } from '@/components/ui/toaster'
-import { AccessibilitySync } from '@/components/accessibility/accessibility-sync'
-import { AccessibilityButton } from '@/components/accessibility/accessibility-button'
+import { A11yEffects } from '@/components/a11y/a11y-effects'
+import { A11yPanel } from '@/components/a11y/a11y-panel'
 
 export function Providers({ children }: { children: React.ReactNode }) {
   const [queryClient] = useState(
@@ -19,13 +21,17 @@ export function Providers({ children }: { children: React.ReactNode }) {
       })
   )
 
+  const reduceMotion = useA11y((s) => s.reduceMotion)
+
   return (
     <QueryClientProvider client={queryClient}>
-      <AccessibilitySync>
+      {/* Framer Motion follows the setting, or the device's own preference when it is off. */}
+      <MotionConfig reducedMotion={reduceMotion ? 'always' : 'user'}>
         {children}
-        <AccessibilityButton />
         <Toaster />
-      </AccessibilitySync>
+        <A11yEffects />
+        <A11yPanel />
+      </MotionConfig>
     </QueryClientProvider>
   )
 }

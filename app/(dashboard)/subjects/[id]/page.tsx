@@ -14,8 +14,9 @@ import { StudyNotes } from '@/components/subject/study-notes'
 import { AskPanel } from '@/components/subject/ask-panel'
 import {
   Upload, Brain, ChevronLeft, FileText, Image as ImageIcon, Type,
-  Sparkles, Loader2, AlertTriangle, Layers, MessageSquare, BookOpen,
+  Sparkles, Loader2, AlertTriangle, Layers, MessageSquare, BookOpen, Users,
 } from 'lucide-react'
+import { CollaboratePanel } from '@/components/subject/collaborate-panel'
 import { cn } from '@/lib/utils'
 
 const TABS = [
@@ -23,6 +24,7 @@ const TABS = [
   { id: 'flashcards', label: 'Flashcards', icon: Layers },
   { id: 'notes', label: 'Notes', icon: FileText },
   { id: 'ask', label: 'Ask AIIQ', icon: MessageSquare },
+  { id: 'collab', label: 'Collaborate', icon: Users },
 ] as const
 
 type TabId = (typeof TABS)[number]['id']
@@ -31,7 +33,9 @@ export default function SubjectDetailPage() {
   const params = useParams()
   const router = useRouter()
   const { toast } = useToast()
-  const { user } = useAuth()
+  const { user, isPro, isStarter } = useAuth()
+  // Mirrors maxQuestions in getPlanLimits (lib/auth.ts); the server clamps too.
+  const maxQuestions = isPro ? 100 : isStarter ? 50 : 10
   const queryClient = useQueryClient()
 
   const [tab, setTab] = useState<TabId>('material')
@@ -61,7 +65,7 @@ export default function SubjectDetailPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           subjectId: params.id,
-          questionCount: quizConfig.questionCount,
+          questionCount: Math.min(quizConfig.questionCount, maxQuestions),
           difficulty: quizConfig.difficulty,
           questionTypes: quizConfig.types,
         }),
@@ -136,6 +140,10 @@ export default function SubjectDetailPage() {
   // enforces this (returns "Subject not found or access denied" otherwise), so
   // we hide those actions on subjects the current user does not own.
   const isOwner = !!user && subject.creator?.id === user.id
+  // Owners and invited teachers can add material; invited students can study and quiz.
+  const myRole: 'OWNER' | 'TEACHER' | 'STUDENT' | null = subject.myRole ?? (isOwner ? 'OWNER' : null)
+  const canEdit = myRole === 'OWNER' || myRole === 'TEACHER'
+  const visibleTabs = TABS.filter((t) => t.id !== 'collab' || !!myRole)
 
   return (
     <div className="app-canvas px-5 py-7 lg:px-9 lg:py-9">
@@ -166,14 +174,21 @@ export default function SubjectDetailPage() {
         </motion.div>
 
         {/* Primary actions — only the creator can add material / generate quizzes */}
-        {isOwner ? (
-          <div className="flex flex-wrap gap-2.5 mt-6">
+        {myRole ? (
+          <div className="flex flex-wrap items-center gap-2.5 mt-6">
             <Button onClick={() => setShowGenerateQuiz(true)} disabled={!hasMaterials}>
               <Brain className="h-4 w-4" /> Generate quiz
             </Button>
-            <Button variant="secondary" onClick={() => setShowUpload(true)}>
-              <Upload className="h-4 w-4" /> Add material
-            </Button>
+            {canEdit && (
+              <Button variant="secondary" onClick={() => setShowUpload(true)}>
+                <Upload className="h-4 w-4" /> Add material
+              </Button>
+            )}
+            {myRole !== 'OWNER' && (
+              <span className="text-xs text-ink-muted">
+                You&apos;re a {myRole.toLowerCase()} on this subject{subject.creator?.name ? `, shared by ${subject.creator.name}` : ''}.
+              </span>
+            )}
           </div>
         ) : (
           <div className="flex items-start gap-2.5 mt-6 p-4 rounded-xl bg-black/[0.03] border border-line-warm">
@@ -199,13 +214,13 @@ export default function SubjectDetailPage() {
         )}
 
         {/* Tabs */}
-        <div className="flex gap-1 mt-8 border-b border-line-warm overflow-x-auto">
-          {TABS.map((t) => (
+        <div className="flex gap-0.5 sm:gap-1 mt-8 border-b border-line-warm">
+          {visibleTabs.map((t) => (
             <button
               key={t.id}
               onClick={() => setTab(t.id)}
               className={cn(
-                'flex items-center gap-2 px-4 py-3 text-[0.8125rem] font-medium border-b-2 -mb-px transition-colors whitespace-nowrap',
+                'flex flex-1 sm:flex-none flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 px-1 sm:px-4 py-2.5 sm:py-3 min-h-[44px] text-[0.6875rem] sm:text-[0.8125rem] font-medium border-b-2 -mb-px transition-colors whitespace-nowrap',
                 tab === t.id
                   ? 'border-gold-deep text-ink'
                   : 'border-transparent text-ink-muted hover:text-ink',
@@ -233,11 +248,11 @@ export default function SubjectDetailPage() {
                     </span>
                     <h3 className="font-bold text-ink mb-1.5">Nothing uploaded yet</h3>
                     <p className="text-sm text-ink-muted mb-5 max-w-sm mx-auto leading-relaxed">
-                      {isOwner
+                      {canEdit
                         ? 'Add a PDF, Word doc, slides, an image of your notes, or paste text directly. This is the only source AIIQ will use.'
                         : 'The creator of this subject has not added any material yet.'}
                     </p>
-                    {isOwner && (
+                    {canEdit && (
                       <Button onClick={() => setShowUpload(true)}>
                         <Upload className="h-4 w-4" /> Add material
                       </Button>
@@ -322,6 +337,10 @@ export default function SubjectDetailPage() {
               hasMaterials={hasMaterials}
             />
           )}
+
+          {tab === 'collab' && myRole && (
+            <CollaboratePanel subjectId={String(params.id)} myRole={myRole} />
+          )}
         </div>
       </div>
 
@@ -372,16 +391,21 @@ export default function SubjectDetailPage() {
         <div className="space-y-5">
           <div>
             <label className="text-sm font-medium text-ink-secondary block mb-2">
-              Questions: <span className="font-bold text-gold-700">{quizConfig.questionCount}</span>
+              Questions: <span className="font-bold text-gold-700">{Math.min(quizConfig.questionCount, maxQuestions)}</span>
+              {!isPro && (
+                <span className="text-xs text-ink-faint ml-2">
+                  (up to {maxQuestions} on your plan)
+                </span>
+              )}
             </label>
             <input
-              type="range" min="5" max="50" step="5"
-              value={quizConfig.questionCount}
+              type="range" min="5" max={maxQuestions} step="5"
+              value={Math.min(quizConfig.questionCount, maxQuestions)}
               onChange={(e) => setQuizConfig((c) => ({ ...c, questionCount: Number(e.target.value) }))}
               className="w-full accent-gold-deep"
             />
             <div className="flex justify-between text-xs text-ink-faint mt-1">
-              <span>5</span><span>50</span>
+              <span>5</span><span>{maxQuestions}</span>
             </div>
           </div>
 

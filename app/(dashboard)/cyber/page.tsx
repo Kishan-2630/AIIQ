@@ -1,170 +1,105 @@
 'use client'
 
 import Link from 'next/link'
-import { motion } from 'framer-motion'
-import { ShieldCheck, Lock, Clock, ArrowRight, CheckCircle2, Award, Star, Layers } from 'lucide-react'
+import { BookMarked, Play, Star, Trophy, Zap } from 'lucide-react'
 import { COURSE, LEVELS, MODULES } from '@/lib/cyber/course'
-import { useCyberProgress } from '@/hooks/useCyberProgress'
-import { StepDots } from '@/components/cyber/step-dots'
-import { cn } from '@/lib/utils'
-
-/** A row that is a link when unlocked and a plain block when locked. */
-function RowLink({ href, className, children }: { href: string | null; className: string; children: React.ReactNode }) {
-  if (!href) return <div className={className} aria-disabled="true">{children}</div>
-  return <Link href={href} className={className}>{children}</Link>
-}
+import { MAX_XP, rankFor, starsFor } from '@/lib/cyber/game'
+import { useCyberProgress } from '@/components/cyber/use-cyber'
+import { CyberTutor } from '@/components/cyber/tutor'
+import { BadgeCoin, WorldMap } from '@/components/cyber/game'
+import { PageHero3D } from '@/components/three/page-hero'
 
 export default function CyberCoursePage() {
-  const { data, bySlug, isLoading } = useCyberProgress()
-
-  const nextUp = MODULES.find((m) => {
-    const s = bySlug(m.slug)?.status
-    return s === 'available' || s === 'in_progress'
-  })
-  const pct = Math.round((data.completedCount / data.totalCount) * 100)
+  const { data, bySlug } = useCyberProgress()
+  const next = MODULES.find((m) => bySlug(m.slug)?.status === 'available')
+  const rank = rankFor(data.points)
+  const stars = MODULES.reduce((s, m) => s + starsFor(bySlug(m.slug)?.bestQuizScore), 0)
 
   return (
-    <div className="app-canvas px-5 py-7 lg:px-9 lg:py-9">
+    <div className="cyber-canvas px-4 py-6 sm:px-5 lg:px-9 lg:py-9">
       <div className="max-w-5xl mx-auto">
-        {/* Header */}
-        <motion.div initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} className="mb-7">
-          <p className="label-eyebrow mb-2 flex items-center gap-1.5">
-            <ShieldCheck className="h-3.5 w-3.5" /> Study cyber security
-          </p>
-          <h1 className="display text-3xl sm:text-4xl mb-2">{COURSE.title}</h1>
-          <p className="text-sm text-ink-secondary max-w-2xl leading-relaxed">{COURSE.description}</p>
-        </motion.div>
-
-        {/* Progress strip */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-8">
-          <div className="surface-card p-5 col-span-2">
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-[0.6875rem] font-semibold tracking-[0.12em] uppercase text-ink-muted">Course progress</span>
-              <span className="text-sm font-bold text-ink">{data.completedCount}/{data.totalCount} modules</span>
-            </div>
-            <div className="h-2 rounded-full bg-black/[0.06] overflow-hidden">
-              <div className="h-full rounded-full bg-gold-deep transition-all" style={{ width: `${pct}%` }} />
-            </div>
-            {nextUp ? (
-              <Link href={`/cyber/${nextUp.slug}`} className="mt-4 btn-grad inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold">
-                {data.completedCount === 0 && !bySlug(nextUp.slug)?.lessonDone ? 'Start' : 'Continue'}: {nextUp.title}
-                <ArrowRight className="h-4 w-4" />
-              </Link>
-            ) : (
-              <p className="mt-4 text-sm font-semibold text-success flex items-center gap-1.5">
-                <CheckCircle2 className="h-4 w-4" /> Level 1 complete. More levels coming soon.
+        <PageHero3D
+          tone="cyber"
+          scene="shield"
+          eyebrow={<>🛡️ Cyber Security Academy</>}
+          title={COURSE.title}
+          subtitle="Play through 5 worlds and 20 missions. Earn XP, stars and trophies, and level up from Rookie to Cyber Legend."
+          aside={
+            <div className="cyber-glass rounded-2xl p-4 max-w-md">
+              <div className="flex items-center justify-between gap-3 mb-2">
+                <p className="font-black text-lg">
+                  <span aria-hidden>{rank.current.emoji} </span>
+                  Rank {rank.level}: <span className="arena-gold-text">{rank.current.title}</span>
+                </p>
+                <p className="text-sm font-bold cyber-text tabular-nums">{data.points} XP</p>
+              </div>
+              <div className="xp-track" role="progressbar" aria-label="XP towards next rank" aria-valuenow={rank.pct} aria-valuemin={0} aria-valuemax={100}>
+                <div className="xp-fill" style={{ width: `${Math.max(3, rank.pct)}%` }} />
+              </div>
+              <p className="text-xs cyber-muted mt-2">
+                {rank.next ? <>{rank.toNext} XP to <strong className="text-white">{rank.next.title}</strong></> : 'Top rank reached. Legendary!'}
               </p>
-            )}
-          </div>
-          <div className="surface-card p-5">
-            <Star className="h-5 w-5 text-gold-deep mb-2" />
-            <div className="text-2xl font-black text-ink">{data.points}</div>
-            <div className="text-[0.6875rem] font-semibold tracking-[0.12em] uppercase text-ink-muted mt-1">Points</div>
-          </div>
-          <div className="surface-card p-5">
-            <Award className="h-5 w-5 text-gold-deep mb-2" />
-            <div className="text-2xl font-black text-ink">{data.badges.length}</div>
-            <div className="text-[0.6875rem] font-semibold tracking-[0.12em] uppercase text-ink-muted mt-1">Badges</div>
-          </div>
-        </div>
+              <div className="grid grid-cols-3 gap-2 mt-4 text-center">
+                <div><p className="text-xl font-black tabular-nums">{data.completedCount}<span className="text-sm cyber-faint">/{data.totalCount}</span></p><p className="text-[0.68rem] uppercase tracking-wider cyber-faint">Missions</p></div>
+                <div><p className="text-xl font-black tabular-nums">{stars}<span className="text-sm cyber-faint">/{MODULES.length * 3}</span></p><p className="text-[0.68rem] uppercase tracking-wider cyber-faint">Stars</p></div>
+                <div><p className="text-xl font-black tabular-nums">{data.badges.length}</p><p className="text-[0.68rem] uppercase tracking-wider cyber-faint">Badges</p></div>
+              </div>
+            </div>
+          }
+        >
+          {next ? (
+            <Link href={`/cyber/${next.slug}`} className="arena-focus arena-btn-gold inline-flex items-center gap-2 rounded-2xl px-6 min-h-[52px] text-base">
+              <Play className="h-5 w-5" aria-hidden /> {bySlug(next.slug)?.lessonDone ? 'Continue' : 'Play'}: Mission {next.number}
+            </Link>
+          ) : (
+            <span className="arena-chip text-sm py-2 px-4"><Trophy className="h-4 w-4" aria-hidden /> All missions complete</span>
+          )}
+          <Link href="/cyber/library" className="arena-focus arena-btn-ghost inline-flex items-center gap-2 rounded-2xl px-5 min-h-[52px] text-sm">
+            <BookMarked className="h-4 w-4" aria-hidden /> Free library
+          </Link>
+        </PageHero3D>
 
-        {/* Levels */}
-        <div className="space-y-8">
-          {LEVELS.map((level) => {
-            const mods = MODULES.filter((m) => m.level === level.number)
+        {/* World jump bar */}
+        <nav aria-label="Worlds" className="flex gap-2 overflow-x-auto pb-2 mb-4 -mx-1 px-1">
+          {LEVELS.map((l) => {
+            const mods = MODULES.filter((m) => m.level === l.number)
+            const done = mods.filter((m) => bySlug(m.slug)?.status === 'passed').length
             return (
-              <section key={level.number}>
-                <div className="flex items-baseline gap-3 mb-3">
-                  <h2 className={cn('text-base font-bold', level.available ? 'text-ink' : 'text-ink-faint')}>
-                    Level {level.number} · {level.title}
-                  </h2>
-                  <span className="text-xs text-ink-faint">&ldquo;{level.subtitle}&rdquo;</span>
-                  {!level.available && (
-                    <span className="ml-auto inline-flex items-center gap-1 text-[0.625rem] font-bold uppercase tracking-wider text-ink-faint">
-                      <Lock className="h-3 w-3" /> Coming soon
-                    </span>
-                  )}
-                </div>
-
-                {mods.length === 0 ? (
-                  <div className="surface-sunken p-5 text-sm text-ink-faint">
-                    Unlocks after Level {level.number - 1}. Modules for this level are being written.
-                  </div>
-                ) : (
-                  <div className="surface-card divide-y divide-line-soft overflow-hidden">
-                    {mods.map((m) => {
-                      const p = bySlug(m.slug)
-                      const status = p?.status ?? 'locked'
-                      const locked = status === 'locked'
-                      return (
-                        <RowLink
-                          key={m.slug}
-                          href={locked ? null : `/cyber/${m.slug}`}
-                          className={cn(
-                            'flex flex-col sm:flex-row sm:items-center gap-4 px-5 py-4 transition-colors',
-                            locked ? 'opacity-60 cursor-not-allowed' : 'hover:bg-black/[0.02]'
-                          )}
-                        >
-                          <span
-                            className={cn(
-                              'h-11 w-11 rounded-xl flex items-center justify-center text-sm font-black flex-shrink-0 border',
-                              status === 'passed' ? 'bg-success-tint border-success/30 text-success'
-                                : locked ? 'bg-black/[0.03] border-line-warm text-ink-faint'
-                                : 'bg-gold-50 border-gold-200 text-gold-700'
-                            )}
-                          >
-                            {status === 'passed' ? <CheckCircle2 className="h-5 w-5" /> : locked ? <Lock className="h-4 w-4" /> : m.number}
-                          </span>
-                          <span className="flex-1 min-w-0">
-                            <span className="block text-sm font-bold text-ink">Module {m.number}: {m.title}</span>
-                            <span className="block text-xs text-ink-muted mt-0.5 leading-relaxed">{m.summary}</span>
-                            <span className="flex flex-wrap items-center gap-3 mt-2 text-[0.6875rem] text-ink-faint">
-                              <span className="flex items-center gap-1"><Clock className="h-3 w-3" /> ~{m.minutes} min</span>
-                              <span className="flex items-center gap-1"><Layers className="h-3 w-3" /> {m.flashcards.length} flashcards</span>
-                              <span className="flex items-center gap-1"><Award className="h-3 w-3" /> {m.badge.name}</span>
-                              {p?.bestQuizScore != null && <span>Best quiz score: <b className="text-ink-secondary">{p.bestQuizScore}%</b></span>}
-                            </span>
-                          </span>
-                          <span className="flex items-center gap-4 sm:flex-shrink-0">
-                            {!isLoading && <StepDots p={p} />}
-                            <span className={cn(
-                              'text-xs font-bold whitespace-nowrap',
-                              status === 'passed' ? 'text-success' : locked ? 'text-ink-faint' : 'text-gold-700'
-                            )}>
-                              {status === 'passed' ? 'Passed' : locked ? 'Locked' : status === 'in_progress' ? 'Continue →' : 'Start →'}
-                            </span>
-                          </span>
-                        </RowLink>
-                      )
-                    })}
-                  </div>
-                )}
-              </section>
+              <a key={l.number} href={`#level-${l.number}`} className="arena-chip whitespace-nowrap hover:bg-white/15 min-h-[36px]">
+                W{l.number} · {l.title} <span className="cyber-text">{done}/{mods.length}</span>
+              </a>
             )
           })}
+        </nav>
+
+        <div className="mb-6">
+          <CyberTutor tone="dark" />
         </div>
 
-        {/* Badges */}
-        <section className="mt-10">
-          <h2 className="text-base font-bold text-ink mb-3">Badges</h2>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            {MODULES.map((m) => {
-              const earned = data.badges.find((b) => b.slug === m.slug)
-              return (
-                <div key={m.slug} className={cn('surface-card p-4 text-center', !earned && 'opacity-50')}>
-                  <span className={cn(
-                    'mx-auto h-12 w-12 rounded-full flex items-center justify-center mb-2',
-                    earned ? 'bg-gradient-to-br from-gold-light to-gold-deep text-white' : 'bg-black/[0.05] text-ink-faint'
-                  )}>
-                    {earned ? <Award className="h-6 w-6" /> : <Lock className="h-5 w-5" />}
-                  </span>
-                  <p className="text-xs font-bold text-ink">{m.badge.name}</p>
-                  <p className="text-[0.625rem] text-ink-faint mt-0.5">
-                    {earned ? `Earned ${new Date(earned.awardedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}` : `Pass Module ${m.number}`}
-                  </p>
-                </div>
-              )
-            })}
+        {LEVELS.map((level) => (
+          <WorldMap
+            key={level.number}
+            level={level.number}
+            title={level.title}
+            subtitle={level.subtitle}
+            modules={MODULES.filter((m) => m.level === level.number)}
+            progress={bySlug}
+          />
+        ))}
+
+        {/* Trophy cabinet */}
+        <section aria-labelledby="badges" className="arena cyber-arena rounded-3xl p-5 sm:p-7">
+          <div className="flex flex-wrap items-end justify-between gap-2 mb-4">
+            <h2 id="badges" className="text-2xl font-black flex items-center gap-2"><Trophy className="h-6 w-6 text-[#f1dcb9]" aria-hidden /> Trophy cabinet</h2>
+            <p className="text-sm cyber-muted flex items-center gap-3">
+              <span className="inline-flex items-center gap-1"><Zap className="h-4 w-4 cyber-text" aria-hidden /> {data.points}/{MAX_XP} XP</span>
+              <span className="inline-flex items-center gap-1"><Star className="h-4 w-4 fill-[#f6d48a] text-[#f6d48a]" aria-hidden /> 3 stars = perfect quiz</span>
+            </p>
+          </div>
+          <div className="grid grid-cols-3 sm:grid-cols-5 gap-3">
+            {MODULES.map((m) => (
+              <BadgeCoin key={m.slug} name={m.badge.name} earned={data.badges.some((b) => b.slug === m.slug)} hint={`Pass mission ${m.number}`} />
+            ))}
           </div>
         </section>
       </div>

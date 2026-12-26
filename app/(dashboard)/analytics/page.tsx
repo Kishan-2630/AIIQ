@@ -1,5 +1,6 @@
 'use client'
 
+import { PageHero3D } from '@/components/three/page-hero'
 import { useQuery } from '@tanstack/react-query'
 import { motion } from 'framer-motion'
 import Link from 'next/link'
@@ -31,7 +32,7 @@ function ActivityChart({ data }: { data: Day[] }) {
               )}
             />
             {/* Tooltip */}
-            <span className="pointer-events-none absolute -top-7 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md bg-ink-solid px-2 py-1 text-[0.625rem] opacity-0 group-hover:opacity-100 transition-opacity z-10">
+            <span className="pointer-events-none absolute -top-7 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md bg-ink px-2 py-1 text-[0.625rem] text-white opacity-0 group-hover:opacity-100 transition-opacity z-10">
               {d.count} on {new Date(d.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}
             </span>
           </div>
@@ -88,11 +89,13 @@ export default function AnalyticsPage() {
     return (
       <div className="app-canvas px-5 py-7 lg:px-9 lg:py-9">
         <div className="max-w-3xl mx-auto">
-          <p className="label-eyebrow mb-2">Analytics</p>
-          <h1 className="display text-3xl sm:text-4xl mb-2">Know where you stand.</h1>
-          <p className="text-sm text-ink-secondary mb-8 max-w-lg leading-relaxed">
-            Accuracy per topic, activity over time, and the weak spots worth revising next.
-          </p>
+          <PageHero3D
+            scene="bars"
+            compact
+            eyebrow={<>📈 Analytics</>}
+            title="Know where you stand."
+            subtitle="Accuracy per topic, activity over time, and the weak spots worth revising next."
+          />
 
           <div className="surface-card p-10 text-center">
             <span className="h-12 w-12 rounded-2xl bg-gold-50 border border-gold-200 flex items-center justify-center mx-auto mb-4">
@@ -124,13 +127,13 @@ export default function AnalyticsPage() {
   return (
     <div className="app-canvas px-5 py-7 lg:px-9 lg:py-9">
       <div className="max-w-5xl mx-auto">
-        <div className="mb-7">
-          <p className="label-eyebrow mb-2">Analytics</p>
-          <h1 className="display text-3xl sm:text-4xl mb-2">Your performance</h1>
-          <p className="text-sm text-ink-secondary">
-            Everything here is calculated from quizzes you have actually completed.
-          </p>
-        </div>
+        <PageHero3D
+          scene="bars"
+          compact
+          eyebrow={<>📈 Analytics</>}
+          title="Your performance"
+          subtitle="Everything here is calculated from quizzes you have actually completed."
+        />
 
         {isLoading ? (
           <div className="space-y-5">
