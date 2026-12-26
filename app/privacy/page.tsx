@@ -27,7 +27,7 @@ function Section({ n, title, children }: { n: string; title: string; children: R
   )
 }
 
-const goldLink = { color: 'var(--gold-ink)' }
+const goldLink = { color: 'rgb(var(--gold-deep-rgb))' }
 
 const THIRD_PARTIES = [
   { name: 'Stripe', purpose: 'Subscription billing. Stripe processes all payment transactions; we never store card details.', link: 'https://stripe.com/privacy' },
@@ -94,15 +94,15 @@ export default function PrivacyPage() {
             <p>We use the following types of cookies:</p>
             <div className="space-y-3">
               <div className="flex gap-3">
-                <span className="font-semibold whitespace-nowrap" style={{ color: 'var(--gold-ink)' }}>Essential</span>
+                <span className="font-semibold whitespace-nowrap" style={{ color: 'rgb(var(--gold-deep-rgb))' }}>Essential</span>
                 <p>Authentication tokens (<code className="bg-gold-100 px-1.5 py-0.5 rounded text-xs" style={{ color: 'var(--gold-ink)' }}>allq_token</code>) required for you to stay logged in. These cannot be disabled.</p>
               </div>
               <div className="flex gap-3">
-                <span className="font-semibold whitespace-nowrap" style={{ color: 'var(--gold-ink)' }}>Analytics</span>
+                <span className="font-semibold whitespace-nowrap" style={{ color: 'rgb(var(--gold-deep-rgb))' }}>Analytics</span>
                 <p>We use first-party analytics to understand which features are most used. No third-party tracking cookies are set without your explicit consent.</p>
               </div>
               <div className="flex gap-3">
-                <span className="font-semibold whitespace-nowrap" style={{ color: 'var(--gold-ink)' }}>Preferences</span>
+                <span className="font-semibold whitespace-nowrap" style={{ color: 'rgb(var(--gold-deep-rgb))' }}>Preferences</span>
                 <p>Local storage is used to remember your UI preferences (e.g., theme, sidebar state). This data never leaves your device.</p>
               </div>
             </div>

@@ -1,5 +1,6 @@
 'use client'
 
+import { PageHero3D } from '@/components/three/page-hero'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { motion } from 'framer-motion'
@@ -21,6 +22,7 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { createSubjectSchema, type CreateSubjectInput } from '@/lib/validations'
 import { cn } from '@/lib/utils'
+import { PendingInvites } from '@/components/social/pending-invites'
 
 const CATEGORIES = ['All', 'MATHEMATICS', 'SCIENCE', 'HISTORY', 'TECHNOLOGY', 'LANGUAGES', 'ARTS', 'BUSINESS', 'OTHER']
 const DIFFICULTIES = ['All', 'BEGINNER', 'INTERMEDIATE', 'ADVANCED', 'EXPERT']
@@ -34,7 +36,7 @@ export default function SubjectsPage() {
   const { toast } = useToast()
   const queryClient = useQueryClient()
   const [showCreate, setShowCreate] = useState(false)
-  const [tab, setTab] = useState<'explore' | 'mine'>('explore')
+  const [tab, setTab] = useState<'explore' | 'mine' | 'shared'>('explore')
   const [search, setSearch] = useState('')
   const [category, setCategory] = useState('All')
   const [difficulty, setDifficulty] = useState('All')
@@ -44,6 +46,7 @@ export default function SubjectsPage() {
     queryFn: async () => {
       const params = new URLSearchParams({
         mine: String(tab === 'mine'),
+        shared: String(tab === 'shared'),
         ...(search && { search }),
         ...(category !== 'All' && { category }),
         ...(difficulty !== 'All' && { difficulty }),
@@ -94,37 +97,43 @@ export default function SubjectsPage() {
   return (
     <div className="px-5 py-7 lg:px-9 lg:py-9 max-w-7xl mx-auto">
       {/* Header */}
-      <div className="flex items-center justify-between flex-wrap gap-4 mb-6">
-        <div>
-          <h1 className="text-3xl font-black text-slate-900">Subjects</h1>
-          <p className="text-slate-500 mt-0.5">Browse, create, and master any subject</p>
-        </div>
-        <Button onClick={() => setShowCreate(true)}>
-          <Plus className="h-4 w-4" /> New Subject
-        </Button>
-      </div>
+      <PageHero3D
+        scene="study"
+        compact
+        eyebrow={<>📚 Your library</>}
+        title="Subjects"
+        subtitle="Browse, create, and master any subject. Upload notes and AIIQ turns them into quizzes."
+      >
+        <button onClick={() => setShowCreate(true)} className="arena-focus arena-btn-gold inline-flex items-center gap-2 rounded-2xl px-5 min-h-[48px] text-sm">
+          <Plus className="h-4 w-4" aria-hidden /> New Subject
+        </button>
+      </PageHero3D>
 
       {/* Tabs */}
-      <div className="flex gap-2 mb-6">
-        {(['explore', 'mine'] as const).map((t) => (
+      <div className="grid grid-cols-3 sm:flex gap-1.5 sm:gap-2 mb-6">
+        {(['explore', 'mine', 'shared'] as const).map((t) => (
           <button
             key={t}
             onClick={() => setTab(t)}
             className={cn(
-              'px-5 py-2 rounded-xl text-sm font-semibold transition-all',
+              'px-2 sm:px-5 py-2 min-h-[44px] rounded-xl text-xs sm:text-sm font-semibold transition-all whitespace-nowrap',
               tab === t
                 ? 'bg-purple-50 text-allq-purple border border-purple-200'
                 : 'text-slate-500 hover:text-slate-900 hover:bg-slate-100 border border-transparent'
             )}
           >
             {t === 'explore' ? (
-              <span className="flex items-center gap-1.5"><Globe className="h-3.5 w-3.5" />Explore</span>
+              <span className="flex items-center justify-center gap-1.5"><Globe className="h-3.5 w-3.5" />Explore</span>
+            ) : t === 'mine' ? (
+              <span className="flex items-center justify-center gap-1.5"><BookOpen className="h-3.5 w-3.5" /><span className="sm:hidden">Mine</span><span className="hidden sm:inline">My Subjects</span></span>
             ) : (
-              <span className="flex items-center gap-1.5"><BookOpen className="h-3.5 w-3.5" />My Subjects</span>
+              <span className="flex items-center justify-center gap-1.5"><Users className="h-3.5 w-3.5" />Shared<span className="hidden sm:inline">&nbsp;with me</span></span>
             )}
           </button>
         ))}
       </div>
+
+      <PendingInvites kind="subject" />
 
       {/* Filters */}
       <div className="space-y-3 mb-6">
@@ -187,7 +196,7 @@ export default function SubjectsPage() {
           <Sparkles className="h-12 w-12 text-slate-300 mx-auto mb-4" />
           <h3 className="text-slate-900 font-bold text-lg mb-2">No subjects found</h3>
           <p className="text-slate-500 mb-6">
-            {tab === 'mine' ? 'Create your first subject to get started' : 'Try different filters'}
+            {tab === 'mine' ? 'Create your first subject to get started' : tab === 'shared' ? 'When a teacher or classmate invites you to a subject, it shows up here' : 'Try different filters'}
           </p>
           {tab === 'mine' && (
             <Button onClick={() => setShowCreate(true)}>

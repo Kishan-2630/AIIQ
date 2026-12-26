@@ -1,8 +1,7 @@
 'use client'
 
 import { Clock, Eye } from 'lucide-react'
-import { useAccessibility } from '@/hooks/useAccessibility'
-import { TIMER_MULTIPLIER, TIMER_LABEL, resolveDark } from '@/lib/accessibility'
+import { useA11y, adjustTimeLimit, TIMER_LABEL, resolveDark } from '@/lib/a11y-store'
 import { SpeakButton } from './speak-button'
 import { Verdict } from './verdict'
 import { cn } from '@/lib/utils'
@@ -15,9 +14,8 @@ const BASE_SECONDS = 30
  * so a student can see what a change does before leaving the page.
  */
 export function AccessibilityPreview({ className }: { className?: string }) {
-  const s = useAccessibility()
-  const mult = TIMER_MULTIPLIER[s.timerMode]
-  const seconds = Number.isFinite(mult) ? Math.round(BASE_SECONDS * mult) : null
+  const s = useA11y()
+  const seconds = adjustTimeLimit(BASE_SECONDS, s.timerMode)
 
   const active = [
     s.textScale !== 100 && `${s.textScale}% text`,
@@ -27,6 +25,13 @@ export function AccessibilityPreview({ className }: { className?: string }) {
     s.dyslexia && 'Dyslexia font',
     s.readingGuide && 'Reading guide',
     s.reduceMotion && 'Reduced motion',
+    s.deafblind && 'Deafblind support',
+    s.textSpacing !== 'normal' && 'Wider text spacing',
+    s.highlightLinks && 'Highlighted links',
+    s.bigCursor && 'Big cursor',
+    s.colourFilter !== 'none' && 'Softer colours',
+    s.autoReadQuiz && 'Quiz read-aloud',
+    s.speakSelection && 'Read selected text',
     s.timerMode !== 'standard' && TIMER_LABEL[s.timerMode],
   ].filter(Boolean) as string[]
 

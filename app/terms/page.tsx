@@ -49,7 +49,7 @@ export default function TermsPage() {
           <Section n="02" title="Use of Service">
             <p>AIIQ grants you a limited, non-exclusive, non-transferable licence to access and use the Platform for personal, educational, and competitive purposes in accordance with these Terms.</p>
             <p>You are responsible for maintaining the confidentiality of your account credentials and for all activity that occurs under your account. You must notify us immediately at{' '}
-              <a href="mailto:security@aiiq.app" className="font-semibold hover:underline" style={{ color: 'var(--gold-ink)' }}>security@aiiq.app</a>{' '}of any unauthorised use of your account.</p>
+              <a href="mailto:security@aiiq.app" className="font-semibold hover:underline" style={{ color: 'rgb(var(--gold-deep-rgb))' }}>security@aiiq.app</a>{' '}of any unauthorised use of your account.</p>
             <p>AIIQ uses AI to generate quiz questions from materials you upload. You acknowledge that AI-generated content may contain inaccuracies, and AIIQ is not liable for errors in generated questions or explanations.</p>
           </Section>
 
@@ -92,7 +92,7 @@ export default function TermsPage() {
             <p>These Terms are governed by and construed in accordance with the laws of England and Wales. Any disputes arising from these Terms shall be subject to the exclusive jurisdiction of the courts of England and Wales.</p>
             <p>If any provision of these Terms is found to be unenforceable, the remaining provisions shall continue in full force and effect.</p>
             <p>For any questions about these Terms, please contact us at{' '}
-              <a href="mailto:legal@aiiq.app" className="font-semibold hover:underline" style={{ color: 'var(--gold-ink)' }}>legal@aiiq.app</a>.</p>
+              <a href="mailto:legal@aiiq.app" className="font-semibold hover:underline" style={{ color: 'rgb(var(--gold-deep-rgb))' }}>legal@aiiq.app</a>.</p>
           </Section>
         </div>
 

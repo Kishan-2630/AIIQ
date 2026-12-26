@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server'
 import { prisma } from '@/lib/prisma'
-import { getSessionFromRequest } from '@/lib/auth'
+import { subjectReadableBy } from '@/lib/social'
+import { getSessionFromRequest, getUserPlan } from '@/lib/auth'
 import { generateFlashcards, checkRateLimit } from '@/lib/ai'
 import { apiResponse, apiError } from '@/lib/utils'
 
@@ -54,7 +55,7 @@ export async function POST(
     const subject = await prisma.subject.findFirst({
       where: {
         id: subjectId,
-        OR: [{ isPublic: true }, { creatorId: payload.sub }],
+        OR: subjectReadableBy(payload.sub),
       },
       include: {
         materials: {
@@ -79,6 +80,10 @@ export async function POST(
         422
       )
     }
+
+    // Flashcard sets share the per-quiz question cap of the user's plan.
+    const { limits } = await getUserPlan(payload.sub)
+    count = Math.min(count, limits.maxQuestions)
 
     const generated = await generateFlashcards(combinedText, count)
 

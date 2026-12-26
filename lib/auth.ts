@@ -1,4 +1,5 @@
 import { SignJWT, jwtVerify } from 'jose'
+import { PAYWALL_ON } from '@/lib/paywall'
 import { cookies } from 'next/headers'
 import { NextRequest } from 'next/server'
 import bcrypt from 'bcryptjs'
@@ -151,6 +152,20 @@ export function clearAuthCookies(res: { cookies: { set: (name: string, value: st
   res.cookies.set('allq_refresh', '', { maxAge: 0, path: '/' })
 }
 
+// Stripe statuses that entitle a user to their paid plan. Anything else
+// (incomplete, past_due, unpaid, canceled, paused, ...) falls back to FREE.
+export const ENTITLED_SUBSCRIPTION_STATUSES = ['active', 'trialing']
+
+export function getEffectivePlan(
+  subscription: { plan: string; status: string | null } | null | undefined
+): 'FREE' | 'STARTER' | 'PRO' {
+  if (!subscription || subscription.plan === 'FREE') return 'FREE'
+  if (!subscription.status || !ENTITLED_SUBSCRIPTION_STATUSES.includes(subscription.status)) {
+    return 'FREE'
+  }
+  return subscription.plan === 'PRO' ? 'PRO' : subscription.plan === 'STARTER' ? 'STARTER' : 'FREE'
+}
+
 export function getPlanLimits(plan: string) {
   const limits = {
     FREE: {
@@ -188,5 +203,39 @@ export function getPlanLimits(plan: string) {
     },
   }
 
+  // Everything is free until the paywall is switched on (lib/paywall.ts).
+  if (!PAYWALL_ON) return limits.PRO
   return limits[plan as keyof typeof limits] || limits.FREE
+}
+
+/**
+ * The plan a user is entitled to right now, with its limits. Use this instead
+ * of reading userSubscription.plan directly, so a past_due, unpaid or
+ * canceled subscription falls back to FREE limits.
+ */
+export async function getUserPlan(userId: string) {
+  const subscription = await prisma.userSubscription.findUnique({
+    where: { userId },
+    select: { plan: true, status: true },
+  })
+  // A missing status covers plans set by hand (seed data, admin grants).
+  const entitled =
+    !subscription?.status || ENTITLED_SUBSCRIPTION_STATUSES.includes(subscription.status)
+  const plan = subscription && entitled ? subscription.plan : 'FREE'
+  return { plan, limits: getPlanLimits(plan) }
+}
+
+/**
+ * Returns an error message when the user has used up their quiz attempts
+ * (started quiz sessions), or null when they may start another.
+ */
+export async function checkQuizAttemptLimit(
+  userId: string,
+  plan: string,
+  limits: ReturnType<typeof getPlanLimits>
+): Promise<string | null> {
+  if (limits.maxAttempts === Infinity) return null
+  const used = await prisma.quizSession.count({ where: { userId } })
+  if (used < limits.maxAttempts) return null
+  return `Your ${plan} plan includes ${limits.maxAttempts} quiz attempts in total, and you have used them all. Upgrade for unlimited attempts.`
 }

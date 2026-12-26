@@ -12,11 +12,11 @@ import { cn } from '@/lib/utils'
 import {
   ChevronLeft, ChevronRight, Clock, Check, X, Loader2,
   AlertTriangle, RotateCcw, ArrowRight,
+  Volume2,
 } from 'lucide-react'
 import { QuizResults } from './results'
-import { useAccessibility } from '@/hooks/useAccessibility'
-import { TIMER_MULTIPLIER, TIMER_LABEL } from '@/lib/accessibility'
-import { SpeakButton } from '@/components/accessibility/speak-button'
+import { useA11y, adjustTimeLimit, TIMER_LABEL } from '@/lib/a11y-store'
+import { notify, speak, stopSpeaking } from '@/lib/a11y-feedback'
 
 type QuizQuestion = {
   id: string
@@ -76,13 +76,11 @@ export default function QuizPage() {
   const [restored, setRestored] = useState(false)
 
   const [timeLeft, setTimeLeft] = useState(0)
+  const timerMode = useA11y((s) => s.timerMode)
+  const deafblind = useA11y((s) => s.deafblind)
+  const autoReadQuiz = useA11y((s) => s.autoReadQuiz)
   const questionStartRef = useRef(Date.now())
   const timeSpentRef = useRef<Record<string, number>>({})
-
-  // Accessibility: extra time or no timer (WCAG 2.2.1 Timing Adjustable).
-  const timerMode = useAccessibility((s) => s.timerMode)
-  const timeMultiplier = TIMER_MULTIPLIER[timerMode]
-  const untimed = !Number.isFinite(timeMultiplier)
 
   const { data, isLoading, error } = useQuery({
     queryKey: ['quiz', sessionId],
@@ -97,6 +95,8 @@ export default function QuizPage() {
 
   const questions: QuizQuestion[] = data?.questions ?? []
   const question = questions[index]
+  // Per-question limit after the user's accessibility timer choice (null = no timer).
+  const limit = question ? adjustTimeLimit(question.timeLimitSeconds, timerMode) : null
   const total = questions.length
   const answeredCount = Object.keys(answers).length
 
@@ -131,12 +131,10 @@ export default function QuizPage() {
     if (!question) return
     // With extra time, time is reported in proportion to the student's own
     // allowance, so using the extra time does not shrink their speed bonus.
-    // Untimed mode keeps full marks for correct answers and only the speed
-    // bonus depends on pace.
     const spent = Date.now() - questionStartRef.current
-    const scaled = untimed ? spent : spent / timeMultiplier
+    const scaled = limit === null ? spent : (spent * question.timeLimitSeconds) / limit
     timeSpentRef.current[question.id] = Math.min(scaled, question.timeLimitSeconds * 1000)
-  }, [question, untimed, timeMultiplier])
+  }, [question, limit])
 
   const goTo = useCallback(
     (next: number) => {
@@ -193,12 +191,14 @@ export default function QuizPage() {
   useEffect(() => {
     if (!question || result) return
     questionStartRef.current = Date.now()
-    if (untimed) return
-    setTimeLeft(Math.round(question.timeLimitSeconds * timeMultiplier))
+    if (limit === null) return // "No timer" accessibility setting
+    setTimeLeft(limit)
 
     const id = setInterval(() => {
       setTimeLeft((prev) => {
+        if (prev === 11) notify('10 seconds left on this question', 'warning')
         if (prev <= 1) {
+          notify("Time's up. Moving on.", 'warning')
           clearInterval(id)
           if (index < total - 1) {
             setIndex((i) => i + 1)
@@ -213,16 +213,73 @@ export default function QuizPage() {
 
     return () => clearInterval(id)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [question?.id, result, untimed, timeMultiplier])
+  }, [question?.id, result, limit])
+
+  // Deafblind mode: read each new question and its options out as text so a
+  // screen reader or braille display gets it without hunting through the page.
+  useEffect(() => {
+    if (!deafblind || !question || result) return
+    const opts = question.options
+      ? ' Options: ' + question.options.map((o, i) => `${LETTERS[i]}, ${o}`).join('. ') + '.'
+      : ' Type your answer.'
+    const time = limit === null ? '' : ` You have ${limit} seconds.`
+    const text = /[.!?]$/.test(question.questionText.trim()) ? question.questionText.trim() : `${question.questionText.trim()}.`
+    notify(`Question ${index + 1} of ${total}. ${text}${opts}${time}`, 'info', false)
+  }, [deafblind, question?.id, result]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Read the question and its options aloud (auto, or on the R key).
+  const readQuestion = useCallback(() => {
+    if (!question) return
+    const text = question.questionText.trim()
+    const opts = question.options
+      ? ' ' + question.options.map((o, i) => `${LETTERS[i]}: ${o}.`).join(' ')
+      : ''
+    speak(`Question ${index + 1}. ${/[.!?]$/.test(text) ? text : text + '.'}${opts}`)
+  }, [question, index])
+
+  useEffect(() => {
+    if (autoReadQuiz && question && !result) readQuestion()
+  }, [autoReadQuiz, question?.id, result]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Stop talking when the quiz ends or you leave the page.
+  useEffect(() => {
+    if (result) stopSpeaking()
+  }, [result])
+  useEffect(() => () => stopSpeaking(), [])
+
+  // Announce the score when results arrive.
+  useEffect(() => {
+    if (!result) return
+    const pct = Math.round(result.accuracy ?? 0)
+    notify(
+      `Quiz complete. ${result.correctAnswers ?? 0} of ${result.totalQuestions ?? total} correct, ${pct} percent.`,
+      pct >= 50 ? 'success' : 'danger',
+    )
+  }, [result]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const choose = useCallback(
+    (q: QuizQuestion, option: string) => {
+      setAnswers((prev) => ({ ...prev, [q.id]: option }))
+      if (deafblind) {
+        const i = q.options?.indexOf(option) ?? -1
+        notify(`Selected ${i >= 0 ? LETTERS[i] + ', ' : ''}${option}`, 'info', false)
+      }
+    },
+    [deafblind],
+  )
 
   // Keyboard: 1–6 select an option, arrows navigate.
   useEffect(() => {
     if (!question || result) return
     const handler = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement) return
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
+      if ((e.key === 'r' || e.key === 'R') && !e.altKey && !e.ctrlKey && !e.metaKey) {
+        readQuestion()
+        return
+      }
       const num = parseInt(e.key, 10)
       if (question.options && num >= 1 && num <= question.options.length) {
-        setAnswers((prev) => ({ ...prev, [question.id]: question.options![num - 1] }))
+        choose(question, question.options[num - 1])
         return
       }
       if (e.key === 'ArrowRight' && index < total - 1) goTo(index + 1)
@@ -230,7 +287,7 @@ export default function QuizPage() {
     }
     window.addEventListener('keydown', handler)
     return () => window.removeEventListener('keydown', handler)
-  }, [question, index, total, goTo, result])
+  }, [question, index, total, goTo, result, choose, readQuestion])
 
   /* ─── Loading / error ─────────────────────────────────────────────────── */
 
@@ -291,9 +348,8 @@ export default function QuizPage() {
   /* ─── Active quiz ─────────────────────────────────────────────────────── */
 
   const progress = ((index + 1) / total) * 100
-  const allowedSeconds = untimed ? 0 : Math.round(question.timeLimitSeconds * timeMultiplier)
-  const timerPct = untimed ? 100 : (timeLeft / allowedSeconds) * 100
-  const urgent = !untimed && timerPct < 33
+  const timerPct = limit ? (timeLeft / limit) * 100 : 100
+  const urgent = limit !== null && timerPct < 33
   const isAnswered = !!answers[question.id]
 
   return (
@@ -319,17 +375,7 @@ export default function QuizPage() {
               title={timerMode !== 'standard' ? TIMER_LABEL[timerMode] : undefined}
             >
               <Clock className="h-3.5 w-3.5" aria-hidden />
-              {untimed ? (
-                <span className="font-sans">No time limit</span>
-              ) : (
-                <>
-                  <span className="sr-only">Time left: </span>
-                  {timeLeft}s
-                  {timerMode !== 'standard' && (
-                    <span className="font-sans font-semibold text-gold-700">· {TIMER_LABEL[timerMode]}</span>
-                  )}
-                </>
-              )}
+              {limit === null ? 'No timer' : `${timeLeft}s`}
             </span>
             <button
               onClick={() => setConfirmExit(true)}
@@ -350,7 +396,7 @@ export default function QuizPage() {
         </div>
       </header>
 
-      <main id="main-content" tabIndex={-1} className="flex-1 w-full max-w-3xl mx-auto px-5 py-7 flex flex-col outline-none">
+      <main id="main-content" tabIndex={-1} className="outline-none flex-1 w-full max-w-3xl mx-auto px-5 pt-7 pb-24 sm:pb-7 flex flex-col">
         {/* Question index + dots */}
         <div className="flex items-center justify-between gap-4 mb-5">
           <p className="label-eyebrow">
@@ -396,14 +442,16 @@ export default function QuizPage() {
                     {question.topicTag}
                   </span>
                 )}
-                <SpeakButton
-                  className="ml-auto"
-                  label="Read question"
-                  text={[
-                    question.questionText,
-                    ...(question.options ?? []).map((o, i) => `Option ${LETTERS[i]}: ${o}.`),
-                  ].join(' ')}
-                />
+                <button
+                  type="button"
+                  onClick={readQuestion}
+                  aria-label="Read question aloud (R)"
+                  title="Read aloud (R)"
+                  className="ml-auto inline-flex items-center gap-1.5 rounded-full border border-line-warm px-3 py-1 text-[0.75rem] font-semibold text-ink-secondary hover:bg-gold-50"
+                >
+                  <Volume2 className="h-3.5 w-3.5" aria-hidden />
+                  Read aloud
+                </button>
               </div>
               <p className="text-lg md:text-xl font-semibold text-ink leading-relaxed">
                 {question.questionText}
@@ -418,7 +466,9 @@ export default function QuizPage() {
                   return (
                     <button
                       key={option}
-                      onClick={() => setAnswers((prev) => ({ ...prev, [question.id]: option }))}
+                      onClick={() => choose(question, option)}
+                      aria-pressed={selected}
+                      aria-label={`${LETTERS[i]}: ${option}`}
                       className={cn(
                         'w-full text-left rounded-xl px-4 py-3.5 text-sm font-medium transition-all border group',
                         selected
@@ -462,7 +512,7 @@ export default function QuizPage() {
           </Button>
 
           <span className="text-[0.6875rem] text-ink-faint hidden sm:block">
-            {question.options ? `Press 1–${question.options.length} to answer` : 'Type your answer'}
+            {question.options ? `Press 1–${question.options.length} to answer, R to hear it` : 'Type your answer'}
           </span>
 
           {index < total - 1 ? (

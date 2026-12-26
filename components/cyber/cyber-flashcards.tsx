@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Check, RotateCcw, Repeat, CheckCircle2 } from 'lucide-react'
-import type { Flashcard } from '@/lib/cyber/types'
+import type { Flashcard } from '@/lib/cyber/course'
 import { cn } from '@/lib/utils'
 import { SpeakButton } from '@/components/accessibility/speak-button'
 
@@ -76,7 +76,8 @@ export function CyberFlashcards({
       <button
         onClick={() => setFlipped((f) => !f)}
         className="w-full text-left"
-        aria-label={flipped ? 'Show question' : 'Show answer'}
+        aria-live="polite"
+        aria-label={flipped ? `Answer: ${cards[current].back}. Tap to see the question.` : `Question: ${cards[current].front}. Tap to see the answer.`}
       >
         <AnimatePresence mode="wait">
           <motion.div

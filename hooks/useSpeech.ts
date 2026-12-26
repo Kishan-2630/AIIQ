@@ -1,7 +1,7 @@
 'use client'
 
 import { create } from 'zustand'
-import { useAccessibility } from './useAccessibility'
+import { useA11y } from '@/lib/a11y-store'
 
 /**
  * Read-aloud using the browser's built-in speechSynthesis — free, offline on
@@ -62,7 +62,7 @@ export const useSpeech = create<SpeechStore>((set, get) => ({
     const sayPart = (i: number) => {
       if (run !== generation || get().speakingId !== id) return
       if (i >= parts.length) { set({ speakingId: null }); return }
-      const { speechRate, speechVolume } = useAccessibility.getState()
+      const { speechRate, speechVolume } = useA11y.getState()
       const u = new SpeechSynthesisUtterance(parts[i])
       u.lang = voice?.lang ?? 'en-GB'
       if (voice) u.voice = voice

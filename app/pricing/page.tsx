@@ -16,7 +16,7 @@ const goldText = {
 
 const FREE_FEATURES = [
   { text: '1 subject', included: true },
-  { text: '1 upload (10 pages max)', included: true },
+  { text: '10 uploads per subject', included: true },
   { text: '10 questions per quiz', included: true },
   { text: '3 quiz attempts total', included: true },
   { text: 'Competitive rooms', included: false },
@@ -27,14 +27,13 @@ const FREE_FEATURES = [
 
 const STARTER_FEATURES = [
   { text: '5 subjects', included: true },
-  { text: '10 uploads per subject', included: true },
+  { text: '50 uploads per subject', included: true },
   { text: '50 questions per quiz', included: true },
   { text: 'Unlimited attempts', included: true },
-  { text: 'View public quiz rooms', included: true },
+  { text: 'Host & join competitive rooms', included: true },
   { text: 'AI explanations for wrong answers', included: true },
   { text: 'Basic analytics dashboard', included: true },
   { text: 'Ad-free experience', included: true },
-  { text: 'Host competitive rooms', included: false },
 ]
 
 const PRO_FEATURES = [
@@ -115,11 +114,11 @@ export default function PricingPage() {
             {PLANS.map((plan) => (
               <div
                 key={plan.plan}
-                className="relative rounded-3xl flex flex-col p-7"
+                className={`relative rounded-3xl flex flex-col p-7 ${plan.highlight ? 'force-light-palette' : ''}`}
                 style={
                   plan.highlight
                     ? { background: 'linear-gradient(160deg,#1c1814 0%,#2a2218 100%)', boxShadow: '0 30px 60px -28px rgba(120,80,40,0.5)' }
-                    : { background: 'var(--sheet)', border: '1px solid var(--line)' }
+                    : { background: 'rgb(var(--white-rgb))', border: '1px solid var(--line)' }
                 }
               >
                 {plan.badge && (
@@ -136,15 +135,15 @@ export default function PricingPage() {
                     className="inline-flex p-2.5 rounded-xl mb-5"
                     style={plan.highlight ? { background: 'rgba(205,160,111,0.18)' } : { background: 'rgb(var(--gold-100-rgb))' }}
                   >
-                    <plan.icon className="h-5 w-5" style={{ color: plan.highlight ? '#e6c9a3' : 'var(--gold-ink)' }} />
+                    <plan.icon className="h-5 w-5" style={{ color: plan.highlight ? '#e6c9a3' : 'rgb(var(--gold-deep-rgb))' }} />
                   </div>
 
                   <h3 className={`text-xl font-black ${plan.highlight ? 'text-white' : 'text-ink'}`}>{plan.name}</h3>
-                  <p className={`text-[0.8125rem] mt-0.5 ${plan.highlight ? 'text-[#fff]/55' : 'text-ink-muted'}`}>{plan.description}</p>
+                  <p className={`text-[0.8125rem] mt-0.5 ${plan.highlight ? 'text-white/55' : 'text-ink-muted'}`}>{plan.description}</p>
 
                   <div className="flex items-baseline gap-1 mt-6 mb-7">
-                    <span className="text-4xl font-black" style={plan.highlight ? goldText : { color: 'var(--ink)' }}>{plan.price}</span>
-                    <span className={`text-[0.8125rem] ${plan.highlight ? 'text-[#fff]/50' : 'text-ink-muted'}`}>{plan.period}</span>
+                    <span className="text-4xl font-black" style={plan.highlight ? goldText : { color: 'rgb(var(--ink-rgb))' }}>{plan.price}</span>
+                    <span className={`text-[0.8125rem] ${plan.highlight ? 'text-white/50' : 'text-ink-muted'}`}>{plan.period}</span>
                   </div>
 
                   <ul className="space-y-3">
@@ -153,9 +152,9 @@ export default function PricingPage() {
                         {f.included ? (
                           <CheckCircle className="h-[18px] w-[18px] flex-shrink-0 mt-0.5" style={{ color: plan.highlight ? '#cda06f' : 'var(--success)' }} />
                         ) : (
-                          <X className={`h-[18px] w-[18px] flex-shrink-0 mt-0.5 ${plan.highlight ? 'text-[#fff]/25' : 'text-slate-300'}`} />
+                          <X className={`h-[18px] w-[18px] flex-shrink-0 mt-0.5 ${plan.highlight ? 'text-white/25' : 'text-slate-300'}`} />
                         )}
-                        <span className={`text-[0.8125rem] ${f.included ? (plan.highlight ? 'text-[#fff]/85' : 'text-ink-secondary') : (plan.highlight ? 'text-[#fff]/35' : 'text-ink-faint')}`}>
+                        <span className={`text-[0.8125rem] ${f.included ? (plan.highlight ? 'text-white/85' : 'text-ink-secondary') : (plan.highlight ? 'text-white/35' : 'text-ink-faint')}`}>
                           {f.text}
                         </span>
                       </li>
@@ -168,8 +167,8 @@ export default function PricingPage() {
                   className={
                     'mt-7 w-full rounded-full py-3 text-[0.75rem] font-semibold tracking-[0.16em] transition-colors ' +
                     (plan.highlight
-                      ? 'text-[#1a1a1a] bg-[#fff] hover:bg-[#f3eadb]'
-                      : 'border border-ink text-ink hover:bg-ink-solid')
+                      ? 'text-ink bg-white hover:bg-gold-100'
+                      : 'border border-ink hover:bg-ink hover:text-white')
                   }
                 >
                   {plan.ctaLabel.toUpperCase()}

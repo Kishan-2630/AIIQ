@@ -3,8 +3,8 @@
 import { useQuery } from '@tanstack/react-query'
 
 import { useEffect, useState } from 'react'
+import { ProfileGrid, ReadAloudButtons, A11ySettingsSections, SectionLabel, LightDarkChoice, ShortcutList } from '@/components/a11y/a11y-controls'
 import { useAuth } from '@/hooks/useAuth'
-import { AccessibilityControls } from '@/components/accessibility/accessibility-controls'
 import { AccessibilityPreview } from '@/components/accessibility/accessibility-preview'
 import { useToast } from '@/hooks/useToast'
 import { Button } from '@/components/ui/button'
@@ -20,10 +20,10 @@ import {
 
 const tabs = [
   { id: 'profile', label: 'Profile', icon: User },
-  { id: 'accessibility', label: 'Accessibility', icon: Accessibility },
   { id: 'subscription', label: 'Subscription', icon: CreditCard },
   { id: 'security', label: 'Security', icon: Shield },
   { id: 'notifications', label: 'Notifications', icon: Bell },
+  { id: 'accessibility', label: 'Accessibility', icon: Accessibility },
 ]
 
 export default function SettingsPage() {
@@ -180,24 +180,6 @@ export default function SettingsPage() {
             </motion.div>
           )}
 
-          {activeTab === 'accessibility' && (
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_19rem] xl:items-start">
-              <Card>
-                <CardHeader>
-                  <CardTitle>Accessibility</CardTitle>
-                  <CardDescription>
-                    Make AIIQ easier to read, see and use. Changes apply straight away and are saved on this device.
-                    You can also open these options from the round button in the bottom-left corner of any page, or press Alt + A.
-                  </CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <AccessibilityControls />
-                </CardContent>
-              </Card>
-              <AccessibilityPreview className="xl:sticky xl:top-24 order-first xl:order-none" />
-            </motion.div>
-          )}
-
           {activeTab === 'subscription' && (
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-5">
               {/* Current Plan */}
@@ -343,6 +325,46 @@ export default function SettingsPage() {
                   <Button className="mt-4">Save Preferences</Button>
                 </CardContent>
               </Card>
+            </motion.div>
+          )}
+
+          {activeTab === 'accessibility' && (
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_19rem] xl:items-start">
+              <Card>
+                <CardHeader>
+                  <CardTitle>Accessibility</CardTitle>
+                  <CardDescription>
+                    These settings are saved on this device and work on every page, signed in or not.
+                    Open the quick panel anywhere with the round button at the bottom left or Alt + A.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-6">
+                  <section>
+                    <SectionLabel>Appearance</SectionLabel>
+                    <LightDarkChoice />
+                  </section>
+                  <section>
+                    <SectionLabel>Read aloud</SectionLabel>
+                    <ReadAloudButtons />
+                  </section>
+                  <section>
+                    <SectionLabel>Quick profiles</SectionLabel>
+                    <ProfileGrid />
+                    <p className="mt-2 text-[0.75rem] leading-relaxed text-ink-muted">
+                      A profile switches on a group of settings at once. Tap it again to turn those settings back off.
+                      The Deafblind profile is built for people who use a screen magnifier or a refreshable braille display:
+                      very large high-contrast text, no timer or motion, every quiz event announced as text, and vibration
+                      and screen-edge flashes instead of sound.
+                    </p>
+                  </section>
+                  <A11ySettingsSections explain />
+                  <section>
+                    <SectionLabel>Keyboard shortcuts</SectionLabel>
+                    <ShortcutList />
+                  </section>
+                </CardContent>
+              </Card>
+              <AccessibilityPreview className="xl:sticky xl:top-24 order-first xl:order-none" />
             </motion.div>
           )}
         </div>

@@ -1,16 +1,18 @@
 'use client'
 
+import { useEffect, useState } from 'react'
 import { Moon, Sun } from 'lucide-react'
-import { useAccessibility } from '@/hooks/useAccessibility'
-import { resolveDark } from '@/lib/accessibility'
+import { useA11y, resolveDark } from '@/lib/a11y-store'
 import { cn } from '@/lib/utils'
 
 /** One-click light/dark switch for the top bar. "Match device" lives in the full settings. */
 export function ThemeToggle({ className }: { className?: string }) {
-  const theme = useAccessibility((s) => s.theme)
-  const hydrated = useAccessibility((s) => s.hydrated)
-  const set = useAccessibility((s) => s.set)
-  const dark = hydrated && resolveDark(theme)
+  const theme = useA11y((s) => s.theme)
+  const set = useA11y((s) => s.set)
+  // Saved settings are only known in the browser, so the first render matches the server.
+  const [mounted, setMounted] = useState(false)
+  useEffect(() => setMounted(true), [])
+  const dark = mounted && resolveDark(theme)
 
   return (
     <button
@@ -21,7 +23,7 @@ export function ThemeToggle({ className }: { className?: string }) {
       title={dark ? 'Switch to light theme' : 'Switch to dark theme'}
       onClick={() => set({ theme: dark ? 'light' : 'dark' })}
       className={cn(
-        'inline-flex h-9 w-9 items-center justify-center rounded-xl border border-line-warm bg-white text-ink-secondary transition-colors hover:border-gold-300 hover:text-ink',
+        'theme-toggle inline-flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl border border-line-warm bg-white text-ink-secondary transition-colors hover:border-gold-300 hover:text-ink',
         className
       )}
     >

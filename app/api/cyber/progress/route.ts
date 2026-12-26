@@ -1,16 +1,15 @@
 import { NextRequest } from 'next/server'
 import { getSessionFromRequest } from '@/lib/auth'
 import { apiResponse, apiError } from '@/lib/utils'
-import { getProgress } from '@/lib/cyber/progress'
+import { getCourseProgress } from '@/lib/cyber/progress'
 
-// GET /api/cyber/progress — the learner's status for every module, points and badges
 export async function GET(req: NextRequest) {
+  const session = await getSessionFromRequest(req)
+  if (!session) return apiError('Unauthorized', 401)
   try {
-    const payload = await getSessionFromRequest(req)
-    if (!payload) return apiError('Unauthorized', 401)
-    return apiResponse(await getProgress(payload.sub))
+    return apiResponse(await getCourseProgress(session.sub))
   } catch (error) {
     console.error('[cyber/progress]', error)
-    return apiError('Failed to load progress', 500)
+    return apiError('Could not load progress', 500)
   }
 }
