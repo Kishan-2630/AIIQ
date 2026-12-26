@@ -2,15 +2,6 @@
    Used by the Cyber Security course (dark "cyber arena") and the 3D page heroes.
    Builds on .arena from arena.css. Text on these panels is light by design. */
 
-.cyber-canvas {
-  min-height: calc(100vh - 4rem);
-  color: #eaf7f6;
-  background:
-    radial-gradient(80% 50% at 80% 0%, rgba(56, 225, 208, 0.14), transparent 60%),
-    radial-gradient(60% 50% at 0% 40%, rgba(216, 185, 138, 0.10), transparent 60%),
-    linear-gradient(180deg, #08111c 0%, #070d16 50%, #05080f 100%);
-}
-
 .arena.cyber-arena {
   color: #eaf7f6;
   background:

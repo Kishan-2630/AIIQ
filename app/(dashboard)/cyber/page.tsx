@@ -16,7 +16,7 @@ export default function CyberCoursePage() {
   const stars = MODULES.reduce((s, m) => s + starsFor(bySlug(m.slug)?.bestQuizScore), 0)
 
   return (
-    <div className="cyber-canvas px-4 py-6 sm:px-5 lg:px-9 lg:py-9">
+    <div className="app-canvas px-4 py-6 sm:px-5 lg:px-9 lg:py-9">
       <div className="max-w-5xl mx-auto">
         <PageHero3D
           tone="cyber"
@@ -65,8 +65,8 @@ export default function CyberCoursePage() {
             const mods = MODULES.filter((m) => m.level === l.number)
             const done = mods.filter((m) => bySlug(m.slug)?.status === 'passed').length
             return (
-              <a key={l.number} href={`#level-${l.number}`} className="arena-chip whitespace-nowrap hover:bg-white/15 min-h-[36px]">
-                W{l.number} · {l.title} <span className="cyber-text">{done}/{mods.length}</span>
+              <a key={l.number} href={`#level-${l.number}`} className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-line-warm bg-white px-3 min-h-[36px] text-xs font-bold text-ink-secondary hover:border-gold-300">
+                W{l.number} · {l.title} <span className="text-gold-deep">{done}/{mods.length}</span>
               </a>
             )
           })}

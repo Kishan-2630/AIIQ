@@ -7,9 +7,9 @@ export const metadata = { title: 'Free cyber security library' }
 
 export default function CyberLibraryPage() {
   return (
-    <div className="cyber-canvas px-4 py-6 sm:px-5 lg:px-9 lg:py-9">
+    <div className="app-canvas px-4 py-6 sm:px-5 lg:px-9 lg:py-9">
       <div className="max-w-5xl mx-auto">
-        <Link href="/cyber" className="arena-focus inline-flex items-center gap-1 text-sm font-semibold cyber-muted hover:text-white mb-4 rounded-lg">
+        <Link href="/cyber" className="inline-flex items-center gap-1 text-sm font-semibold text-ink-muted hover:text-ink mb-4 rounded-lg">
           <ArrowLeft className="h-4 w-4" aria-hidden /> World map
         </Link>
         <PageHero3D

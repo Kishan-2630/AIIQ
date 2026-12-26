@@ -72,10 +72,10 @@ html.a11y-dark img:not([src$='.svg']) {
 }
 
 /* Arena and cyber panels are dark in both themes, so white stays white there. */
-html.a11y-dark :is(.arena, .cyber-arena, .cyber-canvas, .arena-panel) :is(.text-white, .hover\:text-white:hover) {
+html.a11y-dark :is(.arena, .cyber-arena, .arena-panel) :is(.text-white, .hover\:text-white:hover) {
   color: #fff;
 }
-html.a11y-dark :is(.arena, .cyber-arena, .cyber-canvas, .arena-panel) .placeholder\:text-white\/40::placeholder {
+html.a11y-dark :is(.arena, .cyber-arena, .arena-panel) .placeholder\:text-white\/40::placeholder {
   color: rgba(255, 255, 255, 0.45);
 }
 
